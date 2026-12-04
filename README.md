@@ -26,6 +26,8 @@ In `.env.local`, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` to 
 
 Review the [release backlog](BACKLOG.md#implementation-status) before a public launch. The Pages workflow is manually triggered and requires validation to pass. Configure the `github-pages` environment with the hosted Supabase URL and publishable key, set the exact public application entry in Supabase redirect settings, and install the templates from [supabase/templates](supabase/templates/). Apply reviewed SQL migrations and deploy Edge Functions independently from Pages. Configure Google and Discord in Supabase before enabling their corresponding Vite flags.
 
+Supabase's default confirmation and recovery links use PKCE and should be opened in the browser that requested the email. The included templates support confirmation and recovery across browsers. New Free projects need custom SMTP to edit Auth templates or send Auth email to users outside the project team. [Supabase email templates](https://supabase.com/changelog/46599-changes-to-email-template-customisation-on-free-tier) · [Supabase SMTP](https://supabase.com/docs/guides/auth/auth-smtp)
+
 Account deletion requires the `delete-account` Edge Function, an explicit allowlist in `FITFOOD_ALLOWED_ORIGINS`, and `FITFOOD_DELETE_ACCOUNT_ENABLED=true` on the function. Enable the matching frontend flag after the reviewed deletion process and real integration tests are in place.
 
 [Architecture](ARCHITECTURE.md) · [Database design](docs/database.md) · [Permissions and security](SECURITY.md) · [Product specification](docs/product-spec.md)

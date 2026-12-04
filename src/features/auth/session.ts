@@ -47,8 +47,28 @@ async function initializeSession(): Promise<Startup> {
           sessionStorage.setItem(recoveryKey, data.session.user.id);
         }
       } else if (code && !callbackError) {
-        const { error } = await supabase.auth.exchangeCodeForSession(code);
-        callbackFailed = Boolean(error);
+        let recoveryUser: string | undefined;
+        const {
+          data: { subscription },
+        } = supabase.auth.onAuthStateChange((event, session) => {
+          if (event === "PASSWORD_RECOVERY" && session) {
+            recoveryUser = session.user.id;
+          }
+        });
+        try {
+          const { data, error } =
+            await supabase.auth.exchangeCodeForSession(code);
+          callbackFailed = Boolean(error || !data.session);
+          if (
+            !callbackFailed &&
+            recoveryUser === data.session?.user.id &&
+            recoveryUser
+          ) {
+            sessionStorage.setItem(recoveryKey, recoveryUser);
+          }
+        } finally {
+          subscription.unsubscribe();
+        }
       } else {
         callbackFailed = true;
       }

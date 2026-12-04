@@ -1,5 +1,11 @@
 import { expect, it } from "vitest";
-import { localClock, localDay, moveDay, summarize } from "./model";
+import {
+  foodMeasurement,
+  localClock,
+  localDay,
+  moveDay,
+  summarize,
+} from "./model";
 
 const blank = {
   kcal: null,
@@ -35,4 +41,20 @@ it("uses the chosen timezone and moves whole local calendar days", () => {
   expect(localDay("Europe/Brussels", date)).toBe("2026-03-29");
   expect(localClock("Europe/Brussels", date)).toBe("00:15");
   expect(moveDay("2026-03-29", 1)).toBe("2026-03-30");
+});
+
+it("keeps recorded size weights and direct measurements distinct", () => {
+  expect(
+    foodMeasurement({
+      origin: "food",
+      unit: "One sachet",
+      components: [{ basis: "g", basis_quantity: 38 }],
+    }),
+  ).toEqual({ basis: "g", size: 38 });
+  expect(
+    foodMeasurement({ origin: "food", unit: "ml", components: [] }),
+  ).toEqual({ basis: "ml" });
+  expect(
+    foodMeasurement({ origin: "food", unit: "Old size", components: [] }),
+  ).toBeUndefined();
 });

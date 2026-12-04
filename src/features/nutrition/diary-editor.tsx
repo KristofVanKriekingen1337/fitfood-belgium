@@ -14,7 +14,7 @@ import { Button, Field, Notice, Select, Spinner } from "@/shared/ui";
 import { fetchMeals, saveEntry } from "./api";
 import { FoodPicker } from "./food-picker";
 import type { DiaryDraft, DiaryEntry } from "./model";
-import { localClock } from "./model";
+import { foodMeasurement, localClock } from "./model";
 
 export function DiaryEditor({
   existing,
@@ -40,6 +40,20 @@ export function DiaryEditor({
     existing?.origin ?? "food",
   );
   const [food, setFood] = useState<Food>();
+  const [sizeName, setSizeName] = useState("");
+  const historicalMeasurement = existing && foodMeasurement(existing);
+  const basis = food?.basis ?? historicalMeasurement?.basis;
+  const sizes = food?.servings.filter((item) => item.name !== food.basis) ?? [];
+  const size =
+    sizes.find((item) => item.name === sizeName)?.quantity ??
+    historicalMeasurement?.size;
+  const directMeasure = Boolean(basis && size === undefined);
+  const [quantity, setQuantity] = useState(String(existing?.quantity ?? 1));
+  const [measuredAmount, setMeasuredAmount] = useState(
+    historicalMeasurement && historicalMeasurement.size === undefined
+      ? String(existing?.quantity ?? "")
+      : "",
+  );
   const [shared, setShared] = useState(false);
   const [mealOffset, setMealOffset] = useState(0);
   const [selectedMeal, setSelectedMeal] = useState("");
@@ -59,13 +73,30 @@ export function DiaryEditor({
       onClose();
     },
   });
+  const measureLabel = t(basis === "ml" ? "food.milliliters" : "food.grams");
+  const count = asDecimal(quantity);
+  const amountFormat = new Intl.NumberFormat(i18n.language, {
+    maximumFractionDigits: 6,
+    useGrouping: false,
+  });
+  const total =
+    size !== undefined && count !== null && Number.isFinite(count)
+      ? amountFormat.format(count * size)
+      : "";
+
+  function chooseFood(next?: Food) {
+    setFood(next);
+    setSizeName("");
+    setQuantity("1");
+    setMeasuredAmount("");
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setProblem("");
     const data = new FormData(event.currentTarget);
     const text = (field: string) => String(data.get(field) ?? "").trim();
-    const quantity = asDecimal(text("quantity"));
+    const entryQuantity = directMeasure ? asDecimal(measuredAmount) : count;
     const measured = nutritionInput.safeParse(
       Object.fromEntries(
         nutrientKeys.map((key) => [key, asDecimal(text(key))]),
@@ -74,9 +105,9 @@ export function DiaryEditor({
     const date = text("day");
     const status = text("status") === "planned" ? "planned" : "consumed";
     if (
-      !quantity ||
-      quantity <= 0 ||
-      quantity > 100000 ||
+      !entryQuantity ||
+      entryQuantity <= 0 ||
+      entryQuantity > 100000 ||
       !date ||
       (!existing &&
         ((origin === "food" && !food) ||
@@ -99,10 +130,10 @@ export function DiaryEditor({
         logged_on: date,
         logged_time: text("time"),
         status,
-        quantity,
+        quantity: entryQuantity,
         notes: text("notes"),
         category: text("category"),
-        unit: text("unit"),
+        unit: existing?.unit ?? (food ? sizeName || food.basis : undefined),
         food_id: food?.id,
         meal_id: selectedMeal || undefined,
         title: text("title"),
@@ -119,9 +150,10 @@ export function DiaryEditor({
         <Select
           label={t("nutrition.source")}
           value={origin}
-          onChange={(event) =>
-            setOrigin(event.target.value as DiaryDraft["origin"])
-          }
+          onChange={(event) => {
+            setOrigin(event.target.value as DiaryDraft["origin"]);
+            chooseFood();
+          }}
         >
           {(["food", "meal", "custom"] as const).map((source) => (
             <option value={source} key={source}>
@@ -133,11 +165,11 @@ export function DiaryEditor({
       {!existing &&
         origin === "food" &&
         (!food ? (
-          <FoodPicker id={id} onPick={setFood} />
+          <FoodPicker id={id} onPick={chooseFood} />
         ) : (
           <div className="actions">
             <strong>{localizedFoodName(food, i18n.language)}</strong>
-            <Button variant="ghost" onClick={() => setFood(undefined)}>
+            <Button variant="ghost" onClick={() => chooseFood()}>
               {t("nutrition.pickFood")}
             </Button>
           </div>
@@ -244,13 +276,6 @@ export function DiaryEditor({
           defaultValue={existing?.logged_time.slice(0, 5) ?? localClock(zone)}
           required
         />
-        <Field
-          label={t("nutrition.amount")}
-          name="quantity"
-          inputMode="decimal"
-          defaultValue={existing?.quantity ?? 1}
-          required
-        />
         <Select
           label={t("nutrition.status")}
           name="status"
@@ -262,15 +287,49 @@ export function DiaryEditor({
           <option value="planned">{t("nutrition.planned")}</option>
         </Select>
       </div>
-      {!existing && origin === "food" && food && (
-        <Select label={t("nutrition.unit")} name="unit" key={food.id}>
-          <option value={food.basis}>{food.basis}</option>
-          {food.servings.map((item) => (
+      {food && sizes.length > 0 && (
+        <Select
+          label={t("nutrition.unit")}
+          value={sizeName}
+          onChange={(event) => setSizeName(event.target.value)}
+        >
+          <option value="">
+            {t("nutrition.measureDirectly", { unit: food.basis })}
+          </option>
+          {sizes.map((item) => (
             <option value={item.name} key={item.name}>
-              {item.name} · {item.quantity} {food.basis}
+              {item.name} · {amountFormat.format(item.quantity)} {food.basis}
             </option>
           ))}
         </Select>
+      )}
+      {existing && historicalMeasurement?.size !== undefined && (
+        <Field label={t("nutrition.unit")} value={existing.unit} readOnly />
+      )}
+      {(origin !== "food" || food || existing) && (
+        <div className="form-grid">
+          <Field
+            label={t("nutrition.amount")}
+            inputMode="decimal"
+            value={directMeasure ? "1" : quantity}
+            onChange={(event) => setQuantity(event.target.value)}
+            readOnly={directMeasure}
+            hint={
+              directMeasure ? t("nutrition.measuredQuantityHelp") : undefined
+            }
+            required={!directMeasure}
+          />
+          {basis && (
+            <Field
+              label={measureLabel}
+              inputMode="decimal"
+              value={directMeasure ? measuredAmount : total}
+              onChange={(event) => setMeasuredAmount(event.target.value)}
+              readOnly={!directMeasure}
+              required={directMeasure}
+            />
+          )}
+        </div>
       )}
       <Field
         label={t("nutrition.category")}

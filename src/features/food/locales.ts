@@ -14,11 +14,22 @@ export const foodEn = {
   per100: "Per 100 {{unit}}",
   servings: "Serving sizes",
   servingHelp:
-    "One serving per line in the format name | quantity in the selected unit.",
+    "Optional. Give each size a name and enter the amount for one item, such as One sachet and 38 grams.",
+  sizeName: "Size name",
+  grams: "Grams",
+  milliliters: "Milliliters",
+  addSize: "Add size",
+  removeSize: "Remove size",
+  removeSizeAt: "Remove size {{index}}",
   barcodes: "Barcodes",
+  barcodesOptional: "Barcodes (optional)",
   barcodeHelp: "One barcode per line, including leading zeroes.",
   links: "Purchase links",
-  linkHelp: "One link per line in the format retailer | https://example.com.",
+  urlOptional: "URL (optional)",
+  retailerOptional: "Retailer (optional)",
+  addLink: "Add purchase link",
+  removeLink: "Remove link",
+  removeLinkAt: "Remove link {{index}}",
   noFoods: "No foods found.",
   emptyCatalog: "No foods match these filters.",
   add: "Create food",
@@ -45,6 +56,11 @@ export const foodEn = {
   invalidRange: "Enter a valid minimum and maximum.",
   invalidFood:
     "Check the food name, nutrition, serving sizes, barcodes and links.",
+  invalidServing:
+    "Enter a unique name and a positive amount for each size, or leave both fields blank.",
+  invalidBarcode: "Enter 6 to 18 digits per barcode, or leave the field blank.",
+  invalidLink:
+    "Enter a valid website URL starting with https:// or http://, or leave it blank.",
   invalidFats:
     "The known fat components must not exceed total fat by more than 0.5 g.",
   pendingDuplicates: "Similar foods may already exist.",
@@ -84,11 +100,22 @@ export const foodNl: typeof foodEn = {
   per100: "Per 100 {{unit}}",
   servings: "Portiegroottes",
   servingHelp:
-    "Eén portie per regel in het formaat naam | hoeveelheid in de gekozen eenheid.",
+    "Optioneel. Geef elke grootte een naam en vul de hoeveelheid per stuk in, bijvoorbeeld Eén zakje en 38 gram.",
+  sizeName: "Naam van de grootte",
+  grams: "Gram",
+  milliliters: "Milliliter",
+  addSize: "Grootte toevoegen",
+  removeSize: "Grootte verwijderen",
+  removeSizeAt: "Grootte {{index}} verwijderen",
   barcodes: "Barcodes",
+  barcodesOptional: "Barcodes (optioneel)",
   barcodeHelp: "Eén barcode per regel, inclusief voorloopnullen.",
   links: "Aankooplinks",
-  linkHelp: "Eén link per regel in het formaat winkel | https://example.com.",
+  urlOptional: "URL (optioneel)",
+  retailerOptional: "Winkel (optioneel)",
+  addLink: "Aankooplink toevoegen",
+  removeLink: "Link verwijderen",
+  removeLinkAt: "Link {{index}} verwijderen",
   noFoods: "Geen voedingsmiddelen gevonden.",
   emptyCatalog: "Geen voedingsmiddelen voldoen aan deze filters.",
   add: "Voedingsmiddel aanmaken",
@@ -115,6 +142,11 @@ export const foodNl: typeof foodEn = {
   invalidRange: "Voer een geldig minimum en maximum in.",
   invalidFood:
     "Controleer de naam, voedingswaarden, porties, barcodes en links.",
+  invalidServing:
+    "Vul voor elke grootte een unieke naam en een positieve hoeveelheid in, of laat beide velden leeg.",
+  invalidBarcode: "Vul per barcode 6 tot 18 cijfers in, of laat het veld leeg.",
+  invalidLink:
+    "Vul een geldige website-URL in die begint met https:// of http://, of laat het veld leeg.",
   invalidFats:
     "De bekende vetcomponenten mogen het totale vet met maximaal 0,5 g overschrijden.",
   pendingDuplicates: "Vergelijkbare voedingsmiddelen bestaan mogelijk al.",

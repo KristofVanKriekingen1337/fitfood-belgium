@@ -52,6 +52,8 @@ Default to English, metric units and Europe/Brussels. Store each user's selected
 
 Use local and CI checks as phase gates. The [backlog](BACKLOG.md#regression-acceptance-checks) lists the minimum behavior-driven scenarios to add as each workflow lands.
 
+Fast local database tests load the actual migrations in embedded PostgreSQL with synthetic Auth identities and roles. The full-stack CI job runs pgTAP and authenticates temporary users against disposable Supabase, including the mail catcher. Browser tests use request fixtures to cover frontend routes independently. The [backlog](BACKLOG.md#implementation-status) tracks the remaining real-environment checks and features.
+
 ## Risks and open decisions
 
 | Risk or dependency | Response and verification |

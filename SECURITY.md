@@ -41,10 +41,12 @@ Trainer privileges require an approved trainer role and current active status fo
 
 ## Privacy and operations
 
+The [implementation backlog](BACKLOG.md#implementation-status) tracks security designs that still require implementation and release checks. Current documents describe the permission model that the application is being built toward.
+
 Support grants are an exceptional read path. Require a legitimate reason, a specific subject and explicit resource scope, a separate authorized approver, expiry and immediate revocation. Record grant lifecycle and each privileged access before returning data. Exclude private notes from this workflow. Access to notes for a legally required request goes through the designated privacy process.
 
 Audit role and status changes, relationship transitions, target changes, coaching writes and support access. Store minimal metadata instead of copying sensitive content. Show users an actor-attributed history for relevant changes to their own data. Exclude note contents and private-note metadata from user-facing audit feeds. Clients cannot insert, rewrite or delete audit events.
 
-Provide account exports as JSON and CSV where appropriate, and restrict generated data and download access to the owner. Delete accounts through a privileged, reauthenticated workflow with an idempotent retry path across database cleanup and Auth deletion. Disable ordinary access while deletion is in progress. Delete or anonymize personal data under the approved retention policy and review anonymization for retained catalog contributions.
+Account exports use a scoped function that filters all resources by the authenticated owner. The current deletion function requires an explicit confirmation, a recent authentication method and a current session before asking Supabase Auth to delete the identity. Database foreign keys cascade owned data and remove attribution from retained catalog contributions. Validate this behavior in the disposable stack against the approved retention policy before enabling the function for users.
 
 Publish reviewed privacy and terms pages, version consent records and keep the production minor-registration switch disabled until Belgian and European requirements are verified. Final consent, age verification, retention, support and deletion policies require operator approval before launch. Avoid third-party tracking and keep camera footage on the device.

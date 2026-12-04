@@ -12,7 +12,7 @@ Use React, strict TypeScript, Vite, Tailwind, shadcn/ui, Lucide, React Router, T
 - `supabase/migrations/`, `supabase/tests/` and `supabase/functions/` hold SQL migrations, policy and transaction tests, and privileged backend code.
 - `e2e/` contains Playwright journeys. Colocate Vitest and Testing Library tests with the behaviors they exercise.
 
-These are planned locations. Create a directory when it gains its first real file.
+Use these locations when extending the app. Create a directory when it gains its first real file.
 
 ## Design and code conventions
 

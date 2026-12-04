@@ -1,6 +1,23 @@
 # Implementation backlog
 
-Phase 0 is the design baseline. Phases 1–11 are planned. Use the [product specification](docs/product-spec.md) for detailed behavior and the [contributor guide](AGENTS.md#definition-of-done) for completion criteria. Section numbers below refer to the product specification.
+Phase 0 established the design baseline. Use the [product specification](docs/product-spec.md) for detailed behavior and the [contributor guide](AGENTS.md#definition-of-done) for completion criteria. Section numbers below refer to the product specification.
+
+## Implementation status
+
+| Phase | Current implementation and remaining acceptance work |
+| --- | --- |
+| 0–1 | Git baseline, bilingual app shell, dependency lock, local Supabase config, Pages workflow and automated checks are in place. Validate the complete disposable stack and CI jobs on a Docker-capable runner and generate the Supabase schema types from that stack. |
+| 2 | Email authentication, optional OAuth, adult attestation, profile settings, trainer applications, additive role grants and account moderation are implemented. Verify real email flows and enabled providers in the target environments. |
+| 3 | Food CRUD, metadata, search, numeric comparisons, favorites, reports and camera/manual barcode input are implemented. Finish catalog moderation UI, duplicate review and device-camera validation. |
+| 4 | Diary planning, historical snapshots, date and entry copying, meals, water, target history and habits are implemented. Finish entry shortcuts, advanced bulk diary actions and checklist integration into the diary. |
+| 5–6 | Exercise catalog and private exercises, program templates, exercise drag ordering, workout start/resume, autosave, explicit set outcomes, history, rest timer and historical edits are implemented. Finish full taxonomy/filtering, substitutions, prior-performance display and program metadata. |
+| 7 | Trainer discovery and connections, scoped trainee details, independent program assignments, basic diary and target changes, workout corrections and author-only notes are implemented. Finish shared comments, trainer profile editing and the full set of trainee management workflows. |
+| 8 | Nutrition and training reports, records and body measurements are implemented with date filtering and accessible tables. Finish multi-series and cross-metric charts, food contribution views, extended movement metrics and trainer reporting. |
+| 9 | Personal goals, opt-in achievements, XP and core coaching notifications are implemented. Finish dashboard customization, global search, supported rules and notification coverage. |
+| 10 | Role and status administration, aggregate statistics, own exports, activity history and the gated deletion function are implemented. Finish approved terms/consent/retention, support-access workflow, catalog administration and complete demo fixtures. |
+| 11 | The static build, embedded SQL and production-build browser smoke tests passed locally. The smoke tests cover desktop and mobile Chromium, Firefox and WebKit with fixture responses. Run real Auth/PostgREST, Edge Function, device-camera, broader browser and accessibility, load and production release checks before launch. |
+
+## Phase plan
 
 | Phase | Delivery slices | Depends on | Acceptance gate |
 | --- | --- | --- | --- |

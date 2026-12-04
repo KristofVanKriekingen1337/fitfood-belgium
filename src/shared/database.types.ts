@@ -1,0 +1,246 @@
+import type {
+  Account,
+  AdminMember,
+  Profile,
+  TrainerApplication,
+} from "@/features/account/api";
+import type {
+  CoachingMember,
+  Notification,
+  PrivateNote,
+  Relationship,
+  TrainerListing,
+} from "@/features/coaching/api";
+import type { Achievement, Goal } from "@/features/engagement/api";
+import type { FoodReport, FoodSearch } from "@/features/food/api";
+import type {
+  Habit,
+  HabitCompletion,
+  HabitStreak,
+  HabitTemplate,
+} from "@/features/habits/api";
+import type { Food, FoodCategory, FoodInput } from "@/features/food/model";
+import type {
+  DiaryDraft,
+  DiaryEntry,
+  Meal,
+  MealIngredient,
+  TargetRevision,
+  Targets,
+  WaterEntry,
+} from "@/features/nutrition/model";
+import type {
+  BodyMeasurement,
+  NutritionDay,
+  RecordPoint,
+  TrainingDay,
+} from "@/features/reporting/api";
+import type {
+  Actual,
+  Exercise,
+  ExerciseInput,
+  Program,
+  Template,
+  Workout,
+} from "@/features/training/model";
+
+type Table<Row> = {
+  Row: Row;
+  Insert: Partial<Row>;
+  Update: Partial<Row>;
+  Relationships: [];
+};
+type Rpc<Args, Returns = undefined> = { Args: Args; Returns: Returns };
+
+type ProfileParameters = {
+  p_username: string;
+  p_display_name: string;
+  p_avatar: string;
+  p_language: string;
+  p_timezone: string;
+  p_units: string;
+};
+
+export type Database = {
+  public: {
+    Tables: {
+      profiles: Table<Profile & { created_at: string }>;
+      trainer_applications: Table<
+        TrainerApplication & {
+          decided_by: string | null;
+          decided_at: string | null;
+        }
+      >;
+      food_categories: Table<FoodCategory>;
+      foods: Table<Food & { search_terms: unknown }>;
+      food_favorites: Table<{ user_id: string; food_id: string }>;
+      food_reports: Table<FoodReport>;
+      diary_entries: Table<DiaryEntry>;
+      meals: Table<Meal>;
+      water_entries: Table<WaterEntry>;
+      nutrition_targets: Table<TargetRevision>;
+      habits: Table<Habit>;
+      habit_templates: Table<HabitTemplate>;
+      habit_completions: Table<HabitCompletion>;
+      exercises: Table<Exercise>;
+      training_programs: Table<Program>;
+      workouts: Table<Workout>;
+      private_coaching_notes: Table<PrivateNote>;
+      notifications: Table<Notification>;
+      body_measurements: Table<BodyMeasurement>;
+      goals: Table<Goal>;
+    };
+    Views: Record<never, never>;
+    Functions: {
+      get_account: Rpc<Record<never, never>, Account[]>;
+      complete_onboarding: Rpc<ProfileParameters & { p_adult: boolean }>;
+      update_profile: Rpc<ProfileParameters>;
+      apply_as_trainer: Rpc<{
+        p_biography: string;
+        p_specialties: string;
+        p_qualifications: string;
+        p_experience: string;
+        p_motivation: string;
+        p_website_url: string;
+      }>;
+      review_trainer: Rpc<{
+        p_application: string;
+        p_decision: string;
+        p_reason: string;
+      }>;
+      admin_members: Rpc<{ p_search: string; p_offset: number }, AdminMember[]>;
+      moderate_account: Rpc<{
+        p_subject: string;
+        p_status: string;
+        p_reason: string;
+      }>;
+      search_foods: Rpc<FoodSearch, Food[]>;
+      save_food: Rpc<{ p_id: string | null; p_food: FoodInput }, string>;
+      archive_food: Rpc<{ p_id: string }>;
+      save_diary_entry: Rpc<
+        {
+          p_id: string | null;
+          p_entry: DiaryDraft;
+          p_refresh: boolean;
+          p_subject?: string;
+        },
+        string
+      >;
+      remove_diary_entry: Rpc<{ p_id: string; p_subject?: string }>;
+      copy_diary: Rpc<
+        { p_from: string; p_to: string; p_id: string | null },
+        number
+      >;
+      save_meal: Rpc<
+        {
+          p_id: string | null;
+          p_name: string;
+          p_description: string;
+          p_portions: number;
+          p_shared: boolean;
+          p_ingredients: MealIngredient[];
+        },
+        string
+      >;
+      remove_meal: Rpc<{ p_id: string }>;
+      save_nutrition_targets: Rpc<{
+        p_day: string;
+        p_targets: Targets;
+        p_reason: string;
+        p_subject?: string;
+      }>;
+      save_habit: Rpc<
+        { p_id: string | null; p_name: string; p_category: string },
+        string
+      >;
+      move_habit: Rpc<{ p_id: string; p_forward: boolean }>;
+      habit_streaks: Rpc<{ p_day: string }, HabitStreak[]>;
+      save_exercise: Rpc<
+        { p_id: string | null; p_data: ExerciseInput },
+        string
+      >;
+      save_program: Rpc<
+        {
+          p_id: string | null;
+          p_name: string;
+          p_description: string;
+          p_templates: Template[];
+          p_archive: boolean;
+        },
+        string
+      >;
+      start_workout: Rpc<
+        {
+          p_title: string;
+          p_program: string | null;
+          p_template: string | null;
+          p_source: string | null;
+        },
+        string
+      >;
+      save_workout: Rpc<
+        {
+          p_id: string;
+          p_revision: number;
+          p_day: string;
+          p_title: string;
+          p_notes: string;
+          p_actual: Actual[];
+          p_finish: boolean;
+          p_subject?: string;
+        },
+        number
+      >;
+      trainer_directory: Rpc<
+        { p_search: string; p_offset: number },
+        TrainerListing[]
+      >;
+      coaching_connections: Rpc<Record<never, never>, Relationship[]>;
+      request_coaching: Rpc<{ p_trainer: string }, string>;
+      change_coaching: Rpc<{ p_relation: string; p_status: string }>;
+      coaching_profile: Rpc<{ p_relation: string }, CoachingMember[]>;
+      nutrition_daily: Rpc<
+        { p_subject: string; p_from: string; p_to: string; p_metric: string },
+        NutritionDay[]
+      >;
+      training_daily: Rpc<
+        {
+          p_subject: string;
+          p_from: string;
+          p_to: string;
+          p_exercise: string;
+          p_metric: string;
+        },
+        TrainingDay[]
+      >;
+      personal_best: Rpc<
+        { p_subject: string; p_exercise: string; p_metric: string },
+        RecordPoint[]
+      >;
+      completed_workouts: Rpc<{ p_subject: string }, number>;
+      gamification_enabled: Rpc<Record<never, never>, boolean>;
+      my_achievements: Rpc<Record<never, never>, Achievement[]>;
+      set_gamification: Rpc<{ p_enabled: boolean }>;
+      export_my_data: Rpc<Record<never, never>, Record<string, unknown> | null>;
+      my_account_activity: Rpc<
+        Record<never, never>,
+        { id: string; action: string; created_at: string }[]
+      >;
+      admin_statistics: Rpc<
+        Record<never, never>,
+        Record<
+          | "users"
+          | "active"
+          | "trainers"
+          | "relationships"
+          | "foods"
+          | "workouts",
+          number
+        > | null
+      >;
+      assign_program: Rpc<{ p_relation: string; p_program: string }, string>;
+    };
+    Enums: Record<never, never>;
+    CompositeTypes: Record<never, never>;
+  };
+};

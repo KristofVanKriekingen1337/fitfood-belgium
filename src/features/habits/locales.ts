@@ -1,0 +1,31 @@
+export const habitsEn = {
+  title: "Daily habits",
+  subtitle: "Build your own daily checklist and follow your streaks.",
+  create: "Add habit",
+  edit: "Edit habit",
+  label: "Habit name",
+  empty: "Your checklist is empty.",
+  suggestions: "Suggested habits",
+  current: "Current streak · {{count}} days",
+  longest: "Longest streak · {{count}} days",
+  remove: "Delete this habit and its completion history?",
+  up: "Move {{name}} up",
+  down: "Move {{name}} down",
+  done: "Mark {{name}} complete",
+};
+
+export const habitsNl: typeof habitsEn = {
+  title: "Dagelijkse gewoontes",
+  subtitle: "Maak je eigen dagelijkse checklist en volg je reeksen.",
+  create: "Gewoonte toevoegen",
+  edit: "Gewoonte bewerken",
+  label: "Naam van gewoonte",
+  empty: "Je checklist is leeg.",
+  suggestions: "Voorgestelde gewoontes",
+  current: "Huidige reeks · {{count}} dagen",
+  longest: "Langste reeks · {{count}} dagen",
+  remove: "Deze gewoonte en de voltooiingsgeschiedenis verwijderen?",
+  up: "{{name}} omhoog verplaatsen",
+  down: "{{name}} omlaag verplaatsen",
+  done: "{{name}} afvinken",
+};

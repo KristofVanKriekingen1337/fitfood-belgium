@@ -1,0 +1,14 @@
+dist
+dist-e2e
+coverage
+playwright-report
+test-results
+pnpm-lock.yaml
+docs/product-spec.md
+docs/database.md
+.agents
+AGENTS.md
+ARCHITECTURE.md
+BACKLOG.md
+SECURITY.md
+supabase

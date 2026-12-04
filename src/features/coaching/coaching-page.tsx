@@ -1,0 +1,243 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
+import { Avatar, Button, Field, Notice, Spinner } from "@/shared/ui";
+import { changeCoaching, connections, directory, requestCoaching } from "./api";
+import type { Relationship } from "./api";
+
+type Action =
+  | { request: string }
+  | { id: string; status: Exclude<Relationship["status"], "pending"> };
+
+export function CoachingPage({
+  id,
+  trainer,
+}: {
+  id: string;
+  trainer: boolean;
+}) {
+  const { t } = useTranslation();
+  const client = useQueryClient();
+  const [view, setView] = useState<"directory" | "connections">("connections");
+  const [search, setSearch] = useState("");
+  const [text, setText] = useState("");
+  const [offset, setOffset] = useState(0);
+  const [disconnect, setDisconnect] = useState("");
+  const key = ["connections", id];
+  const relatives = useQuery({ queryKey: key, queryFn: connections });
+  const trainers = useQuery({
+    queryKey: ["trainers", id, search, offset],
+    queryFn: () => directory(search, offset),
+    enabled: view === "directory",
+  });
+  const mutation = useMutation({
+    mutationFn: (action: Action) =>
+      "request" in action
+        ? requestCoaching(action.request)
+        : changeCoaching(action.id, action.status),
+    onSuccess: async (_data, action) => {
+      setDisconnect("");
+      if ("status" in action && action.status === "disconnected") {
+        client.removeQueries({ queryKey: ["coaching-data", id, action.id] });
+        client.removeQueries({ queryKey: ["coaching-member", id, action.id] });
+      }
+      await client.invalidateQueries({ queryKey: key });
+    },
+  });
+  const query = view === "connections" ? relatives : trainers;
+  return (
+    <div className="page-stack">
+      <header className="page-heading">
+        <h1>{t("coaching.title")}</h1>
+        <p>{t("coaching.subtitle")}</p>
+      </header>
+      <div className="actions">
+        <Button
+          variant="outline"
+          aria-pressed={view === "connections"}
+          onClick={() => setView("connections")}
+        >
+          {t("coaching.connections")}
+        </Button>
+        <Button
+          variant="outline"
+          aria-pressed={view === "directory"}
+          onClick={() => setView("directory")}
+        >
+          {t("coaching.directory")}
+        </Button>
+      </div>
+      {view === "directory" && (
+        <form
+          className="search-bar"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setOffset(0);
+            setSearch(text.trim());
+          }}
+        >
+          <Field
+            type="search"
+            label={t("coaching.search")}
+            maxLength={100}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+          />
+          <Button type="submit">{t("common.search")}</Button>
+        </form>
+      )}
+      {query.isPending && <Spinner />}
+      {query.isError && (
+        <div className="actions">
+          <Notice tone="error">{t("common.error")}</Notice>
+          <Button variant="outline" onClick={() => void query.refetch()}>
+            {t("common.retry")}
+          </Button>
+        </div>
+      )}
+      {mutation.isError && <Notice tone="error">{t("common.error")}</Notice>}
+      {query.isSuccess && query.data.length === 0 && (
+        <p className="muted">
+          {t(
+            view === "connections"
+              ? "coaching.noConnections"
+              : "coaching.noTrainers",
+          )}
+        </p>
+      )}
+      {view === "directory" &&
+        trainers.data?.map((row) => {
+          const current = relatives.data?.find(
+            (item) =>
+              item.trainee_id === id &&
+              item.trainer_id === row.user_id &&
+              ["pending", "accepted"].includes(item.status),
+          );
+          return (
+            <article className="panel form-stack" key={row.user_id}>
+              <div className="heading-actions">
+                <div className="actions">
+                  <Avatar name={row.avatar} />
+                  <div>
+                    <h2>{row.display_name}</h2>
+                    <p className="muted">@{row.username}</p>
+                  </div>
+                </div>
+                <Button
+                  variant="outline"
+                  disabled={mutation.isPending || Boolean(current)}
+                  onClick={() => mutation.mutate({ request: row.user_id })}
+                >
+                  {t(
+                    current ? "coaching." + current.status : "coaching.request",
+                  )}
+                </Button>
+              </div>
+              <p>{row.biography}</p>
+              <p className="muted">{row.specialties}</p>
+              {row.website_url && <p>{row.website_url}</p>}
+            </article>
+          );
+        })}
+      {view === "directory" &&
+        trainers.isSuccess &&
+        (offset > 0 || trainers.data.length === 24) && (
+          <div className="actions">
+            <Button
+              variant="outline"
+              disabled={!offset}
+              onClick={() => setOffset(offset - 24)}
+            >
+              {t("common.previous")}
+            </Button>
+            <Button
+              variant="outline"
+              disabled={trainers.data.length !== 24 || offset >= 10000}
+              onClick={() => setOffset(offset + 24)}
+            >
+              {t("common.next")}
+            </Button>
+          </div>
+        )}
+      {view === "connections" &&
+        relatives.data?.map((row) => {
+          const myTrainee = row.trainer_id === id;
+          return (
+            <article className="panel heading-actions" key={row.id}>
+              <div className="actions">
+                <Avatar name={row.avatar} />
+                <div>
+                  <h2>{row.display_name}</h2>
+                  <p className="muted">
+                    @{row.username} ·{" "}
+                    {t(myTrainee ? "coaching.trainee" : "coaching.trainer")} ·{" "}
+                    {t("coaching." + row.status)}
+                  </p>
+                </div>
+              </div>
+              <div className="actions">
+                {row.status === "pending" && myTrainee && trainer && (
+                  <>
+                    <Button
+                      disabled={mutation.isPending}
+                      onClick={() =>
+                        mutation.mutate({ id: row.id, status: "accepted" })
+                      }
+                    >
+                      {t("coaching.accept")}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      disabled={mutation.isPending}
+                      onClick={() =>
+                        mutation.mutate({ id: row.id, status: "rejected" })
+                      }
+                    >
+                      {t("coaching.reject")}
+                    </Button>
+                  </>
+                )}
+                {row.status === "accepted" && myTrainee && trainer && (
+                  <Link
+                    className="button button-outline"
+                    to={"/coaching/" + row.id}
+                  >
+                    {t("coaching.view")}
+                  </Link>
+                )}
+                {["pending", "accepted"].includes(row.status) &&
+                  (disconnect === row.id ? (
+                    <>
+                      <span>{t("coaching.disconnectConfirm")}</span>
+                      <Button
+                        variant="outline"
+                        disabled={mutation.isPending}
+                        onClick={() =>
+                          mutation.mutate({
+                            id: row.id,
+                            status: "disconnected",
+                          })
+                        }
+                      >
+                        {t("coaching.disconnect")}
+                      </Button>
+                      <Button variant="ghost" onClick={() => setDisconnect("")}>
+                        {t("common.cancel")}
+                      </Button>
+                    </>
+                  ) : (
+                    <Button
+                      variant="ghost"
+                      onClick={() => setDisconnect(row.id)}
+                    >
+                      {t("coaching.disconnect")}
+                    </Button>
+                  ))}
+              </div>
+            </article>
+          );
+        })}
+    </div>
+  );
+}

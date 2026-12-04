@@ -1,0 +1,235 @@
+import type { PGlite } from "@electric-sql/pglite";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { actor, migrate } from "./fixture";
+
+const owner = "20000000-0000-4000-8000-000000000001";
+const neighbor = "20000000-0000-4000-8000-000000000002";
+const blank = {
+  kcal: null,
+  protein: null,
+  carbs: null,
+  fat: null,
+  saturated: null,
+  unsaturated: null,
+};
+const foodRequest = {
+  name: "Test Oats",
+  category_id: "grains",
+  basis: "g",
+  protein: 20,
+  barcodes: ["00345678"],
+  servings: [{ name: "Scoop", quantity: 50 }],
+};
+let db: PGlite;
+
+async function createFood() {
+  const rows = await db.query<{ id: string }>(
+    "select public.save_food(null, $1) as id",
+    [JSON.stringify(foodRequest)],
+  );
+  return rows.rows[0]!.id;
+}
+
+async function saveEntry(
+  draft: Record<string, unknown>,
+  id?: string,
+  refresh = false,
+) {
+  const { rows } = await db.query<{ id: string }>(
+    "select public.save_diary_entry($1, $2, $3) as id",
+    [
+      id ?? null,
+      JSON.stringify({
+        logged_on: "2020-01-03",
+        logged_time: "09:15",
+        status: "consumed",
+        quantity: 1,
+        notes: "",
+        category: "",
+        ...draft,
+      }),
+      refresh,
+    ],
+  );
+  return rows[0]!.id;
+}
+
+beforeAll(async () => {
+  db = await migrate();
+  await db.query("insert into auth.users values ($1, now()), ($2, now())", [
+    owner,
+    neighbor,
+  ]);
+  for (const [id, username] of [
+    [owner, "test_owner"],
+    [neighbor, "test_neighbor"],
+  ] as const) {
+    await actor(db, id);
+    await db.query(
+      "select public.complete_onboarding($1, 'Test Member', 'bolt', 'en', 'UTC', 'metric', true)",
+      [username],
+    );
+  }
+});
+
+afterAll(async () => {
+  await db?.close();
+});
+
+describe("catalog and nutrition history", () => {
+  it("searches by barcode and prevents other catalog users from rewriting the creator's food", async () => {
+    await actor(db, owner);
+    const food = await createFood();
+    await actor(db, neighbor);
+    const match = await db.query(
+      "select id, protein from public.search_foods('00345678')",
+    );
+    expect(match.rows).toContainEqual({ id: food, protein: "20.000" });
+    await expect(
+      db.query("select public.save_food($1, $2)", [
+        food,
+        JSON.stringify({ ...foodRequest, protein: 40 }),
+      ]),
+    ).rejects.toMatchObject({ code: "42501" });
+    await expect(
+      db.query("select public.save_food(null, $1)", [
+        JSON.stringify({ ...foodRequest, fat: 4, saturated: 5 }),
+      ]),
+    ).rejects.toMatchObject({ code: "23514" });
+  });
+
+  it("preserves the original nutrient and serving basis until explicitly refreshed", async () => {
+    await actor(db, owner);
+    const food = await createFood();
+    const id = await saveEntry({
+      origin: "food",
+      food_id: food,
+      unit: "Scoop",
+    });
+    await db.query("select public.save_food($1, $2)", [
+      food,
+      JSON.stringify({
+        ...foodRequest,
+        protein: 40,
+        servings: [{ name: "Scoop", quantity: 75 }],
+      }),
+    ]);
+    await saveEntry({ quantity: 2, notes: "Updated only personal fields" }, id);
+    const query =
+      "select quantity, values_per_unit->'protein' as protein, values_per_unit->'kcal' as kcal from public.diary_entries where id = $1";
+    expect((await db.query(query, [id])).rows).toEqual([
+      { quantity: "2.000", protein: 10, kcal: null },
+    ]);
+    await saveEntry({ quantity: 2 }, id, true);
+    expect((await db.query(query, [id])).rows).toEqual([
+      { quantity: "2.000", protein: 30, kcal: null },
+    ]);
+    await actor(db, neighbor);
+    expect((await db.query(query, [id])).rows).toEqual([]);
+    await expect(saveEntry({ quantity: 3 }, id)).rejects.toMatchObject({
+      code: "42501",
+    });
+  });
+
+  it("retains a logged meal when its portions, ingredients and source change", async () => {
+    await actor(db, owner);
+    const food = await createFood();
+    const make =
+      "select public.save_meal($1, 'Test meal', '', $2, false, $3) as id";
+    const { rows } = await db.query<{ id: string }>(make, [
+      null,
+      2,
+      JSON.stringify([{ food_id: food, quantity: 150 }]),
+    ]);
+    const meal = rows[0]!.id;
+    await actor(db, neighbor);
+    await expect(
+      saveEntry({ origin: "meal", meal_id: meal }),
+    ).rejects.toMatchObject({ code: "22023" });
+    await actor(db, owner);
+    const entry = await saveEntry({ origin: "meal", meal_id: meal });
+    await db.query(make, [
+      meal,
+      3,
+      JSON.stringify([{ food_id: food, quantity: 300 }]),
+    ]);
+    await db.query("select public.remove_meal($1)", [meal]);
+    expect(
+      (
+        await db.query(
+          "select meal_id, values_per_unit->'protein' as protein from public.diary_entries where id = $1",
+          [entry],
+        )
+      ).rows,
+    ).toEqual([{ meal_id: null, protein: 15 }]);
+  });
+
+  it("keeps historical target revisions and records zeros distinctly", async () => {
+    await actor(db, owner);
+    const target =
+      "select public.save_nutrition_targets(current_date + $1::integer, $2, '')";
+    await db.query(target, [
+      0,
+      JSON.stringify({ ...blank, protein: 100, water: null }),
+    ]);
+    await db.query(target, [
+      1,
+      JSON.stringify({ ...blank, protein: 150, water: null }),
+    ]);
+    expect(
+      (
+        await db.query(
+          "select targets->'protein' as protein, previous->'protein' as previous from public.nutrition_targets order by revision",
+        )
+      ).rows,
+    ).toEqual([
+      { protein: 100, previous: null },
+      { protein: 150, previous: 100 },
+    ]);
+    await expect(
+      db.query(target, [-1, JSON.stringify({ ...blank, water: null })]),
+    ).rejects.toMatchObject({ code: "22023" });
+    const zero = await saveEntry({
+      origin: "custom",
+      title: "Zero",
+      values_per_unit: { ...blank, kcal: 0 },
+    });
+    expect(
+      (
+        await db.query(
+          "select values_per_unit from public.diary_entries where id = $1",
+          [zero],
+        )
+      ).rows,
+    ).toEqual([{ values_per_unit: { ...blank, kcal: 0 } }]);
+  });
+
+  it("reports explicit zero, excludes the plan and protects personal exports", async () => {
+    await actor(db, owner);
+    await saveEntry({
+      logged_on: "2020-01-04",
+      origin: "custom",
+      title: "Test observed zero",
+      values_per_unit: { ...blank, kcal: 0 },
+    });
+    await saveEntry({
+      logged_on: "2020-01-05",
+      origin: "custom",
+      title: "Test plan",
+      status: "planned",
+      values_per_unit: { ...blank, kcal: 450 },
+    });
+    const report =
+      "select actual, target from public.nutrition_daily($1, '2020-01-04', '2020-01-05', 'kcal')";
+    expect((await db.query(report, [owner])).rows).toEqual([
+      { actual: "0.000", target: null },
+      { actual: null, target: null },
+    ]);
+    await actor(db, neighbor);
+    expect((await db.query(report, [owner])).rows).toEqual([]);
+    const { rows } = await db.query<{ result: { diary: unknown[] } }>(
+      "select public.export_my_data() as result",
+    );
+    expect(rows[0]?.result.diary).toEqual([]);
+  });
+});

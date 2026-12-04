@@ -760,11 +760,11 @@ Administrators can manage categories.
 
 ### Purchase links
 
-Allow multiple purchase URLs per food.
+Purchase URLs are optional. Allow multiple purchase URLs per food.
 
 Each purchase link may contain:
 
-- Retailer name.
+- Optional retailer name. Use the website hostname when only a URL is provided.
 - Product URL.
 
 Example retailers:
@@ -787,6 +787,8 @@ Validate all external URLs.
 
 Allow multiple serving definitions per food.
 
+Enter each size with separate fields for its name and its amount per item. Use grams for foods measured by weight and milliliters for foods measured by volume. Barcodes are optional.
+
 Examples:
 
 - One slice: 30g.
@@ -805,6 +807,8 @@ Users must be able to log food using:
 - Fractional servings.
 
 Calculate nutrition proportionally based on the consumed quantity.
+
+Show the item count and total measured amount separately in the diary. For a saved size, multiply its amount by the count. Users can also enter a total weight or volume directly when they measure food without a saved size.
 
 Example:
 

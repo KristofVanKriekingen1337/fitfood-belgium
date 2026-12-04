@@ -92,7 +92,12 @@ export const foodInput = nutritionInput
           quantity: z.number().min(0.001).max(100000),
         }),
       )
-      .max(20),
+      .max(20)
+      .refine(
+        (sizes) =>
+          new Set(sizes.map(({ name }) => name.toLowerCase())).size ===
+          sizes.length,
+      ),
     barcodes: z.array(z.string().regex(/^[0-9]{6,18}$/)).max(16),
     links: z
       .array(

@@ -1,12 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import type { FoodInput } from "../src/features/food/model";
 
 const member = "45000000-0000-4000-8000-000000000001";
 
-test("signs in, navigates the member dashboard and loads a dated diary link", async ({
-  page,
-  isMobile,
-}) => {
+test.beforeEach(async ({ page }) => {
   const enc = (value: object) =>
     Buffer.from(JSON.stringify(value)).toString("base64url");
   const user = {
@@ -101,6 +99,12 @@ test("signs in, navigates the member dashboard and loads a dated diary link", as
   await expect(
     page.getByRole("heading", { name: "Welcome, Test Athlete." }),
   ).toBeVisible();
+});
+
+test("signs in, navigates the member dashboard and loads a dated diary link", async ({
+  page,
+  isMobile,
+}) => {
   await expect(page.getByText("No nutrition logged today.")).toBeVisible();
   if (isMobile) {
     const menu = page.getByRole("button", { name: "Open navigation" });
@@ -127,4 +131,94 @@ test("signs in, navigates the member dashboard and loads a dated diary link", as
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
     .analyze();
   expect(result.violations).toEqual([]);
+});
+
+test("creates a named food size and logs it by count or by weight", async ({
+  page,
+}) => {
+  const foodId = "45000000-0000-4000-8000-000000000002";
+  const foodName = "Fixture chocolate bites";
+  let savedFood: FoodInput | undefined;
+  await page.route("**/rest/v1/**", async (route) => {
+    const request = route.request();
+    if (request.method() === "OPTIONS") return route.fallback();
+    const headers = { "access-control-allow-origin": "*" };
+    switch (new URL(request.url()).pathname) {
+      case "/rest/v1/food_categories":
+        return route.fulfill({
+          headers,
+          json: [{ id: "other", name_en: "Other", name_nl: "Overig" }],
+        });
+      case "/rest/v1/rpc/search_foods":
+        return route.fulfill({
+          headers,
+          json: savedFood
+            ? [{ ...savedFood, id: foodId, creator_id: member }]
+            : [],
+        });
+      case "/rest/v1/rpc/save_food":
+        savedFood = request.postDataJSON().p_food as FoodInput;
+        return route.fulfill({ headers, json: foodId });
+      case "/rest/v1/rpc/save_diary_entry":
+        return route.fulfill({ headers, json: foodId });
+      default:
+        return route.fallback();
+    }
+  });
+
+  await page.goto("./#/foods");
+  await page.getByRole("button", { name: "Create food" }).click();
+  await page.getByLabel("Food name").fill(foodName);
+  await page.getByLabel("Size name").fill("One sachet");
+  await page.getByLabel("Grams", { exact: true }).fill("38");
+  await expect(page.getByLabel("Barcodes (optional)")).toBeEmpty();
+  await expect(page.getByLabel("URL (optional)")).toBeEmpty();
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Create food" })).toBeHidden();
+  expect(savedFood).toMatchObject({
+    basis: "g",
+    barcodes: [],
+    links: [],
+    servings: [{ name: "One sachet", quantity: 38 }],
+  });
+
+  await page.goto("./#/diary?date=2026-02-13");
+  const log = page.getByRole("button", { name: "Log food" });
+  const diaryEditorHeading = page.getByRole("heading", {
+    name: "Log food",
+    exact: true,
+  });
+  const save = page.getByRole("button", { name: "Save changes", exact: true });
+  const pick = page.getByRole("button", { name: foodName });
+  const size = page.getByLabel("Size", { exact: true });
+  const quantity = page.getByLabel("Quantity");
+  const grams = page.getByLabel("Grams", { exact: true });
+
+  await log.click();
+  await pick.click();
+  await size.selectOption("One sachet");
+  await quantity.fill("2");
+  await expect(grams).toHaveValue("76");
+  await expect(grams).not.toBeEditable();
+  const saveCount = page.waitForRequest("**/rpc/save_diary_entry");
+  await save.click();
+  expect((await saveCount).postDataJSON().p_entry).toMatchObject({
+    food_id: foodId,
+    quantity: 2,
+    unit: "One sachet",
+  });
+  await expect(diaryEditorHeading).toBeHidden();
+
+  await log.click();
+  await pick.click();
+  await expect(quantity).not.toBeEditable();
+  await grams.fill("42.5");
+  const saveWeight = page.waitForRequest("**/rpc/save_diary_entry");
+  await save.click();
+  expect((await saveWeight).postDataJSON().p_entry).toMatchObject({
+    food_id: foodId,
+    quantity: 42.5,
+    unit: "g",
+  });
+  await expect(diaryEditorHeading).toBeHidden();
 });

@@ -26,6 +26,26 @@ export type DiaryEntry = Required<DiaryDraft> & {
   updated_at: string;
 };
 
+export function foodMeasurement(
+  entry: Pick<DiaryEntry, "origin" | "unit" | "components">,
+): { basis: "g" | "ml"; size?: number } | undefined {
+  if (entry.origin !== "food") return;
+  if (entry.unit === "g" || entry.unit === "ml") return { basis: entry.unit };
+  const component = entry.components[0];
+  if (
+    component &&
+    typeof component === "object" &&
+    "basis" in component &&
+    (component.basis === "g" || component.basis === "ml") &&
+    "basis_quantity" in component &&
+    typeof component.basis_quantity === "number" &&
+    Number.isFinite(component.basis_quantity) &&
+    component.basis_quantity > 0
+  ) {
+    return { basis: component.basis, size: component.basis_quantity };
+  }
+}
+
 export type MealIngredient = { food_id: string; quantity: number };
 export type Meal = {
   id: string;

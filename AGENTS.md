@@ -34,6 +34,12 @@ Read [security](SECURITY.md) before changing any access path. Enforce current st
 4. Run relevant checks and inspect the Git diff before committing. Use focused commits with descriptive messages and track schema migrations, tests, translations and lockfile changes together with the feature.
 5. Update the backlog and any design or security documentation affected by the change. Keep changes and validation on local or test systems unless production deployment or migration is explicitly authorized.
 
+## Git and pull requests
+
+Start each repository change on a feature branch based on `origin/main`, or continue the branch for the existing pull request. Never commit on `main` or push changes directly to it, including small fixes and documentation. Open a pull request targeting `main`, review the diff and verify CI on the current revision, then merge through GitHub when the change is ready and permitted by the repository rules.
+
+Use the [branch and pull request skill](.agents/skills/fitfood-open-pr/SKILL.md) and the [review and merge skill](.agents/skills/fitfood-review-merge/SKILL.md).
+
 ## Definition of done
 
 Acceptance criteria and automated checks pass. Type checking, lint, formatting and the build pass as applicable. English and Dutch strings, desktop and mobile layouts, keyboard and accessibility behavior, and relevant loading, empty and error states are verified. Authorization and historical integrity are tested at the backend for affected resources. The Git diff contains no secrets or unrelated edits. Documentation and backlog status match the verified result.

@@ -1,0 +1,50 @@
+# Security design
+
+## Permissions
+
+An eligible signed-in user can act as a trainee for their own data. Trainer and admin are additive, server-managed roles. The matrix applies to active accounts. `R` means read, `C` create, `U` update, and `D` delete or archive when the feature supports it. A dash means no access in that capacity. Read scopes cover lists, individual records, reporting, search, exports and joined data.
+
+| Resource or action | Owner or participant | Other active account | Approved trainer of this trainee | Administrator in admin capacity | Support grant holder |
+| --- | --- | --- | --- | --- | --- |
+| Profile and preferences | R/U of own editable fields | Published trainer profile only | R of selected trainee identity and activity summary | R of administrative identity/status fields | Scoped R through support workflow |
+| Role, status and eligibility | R of own status and capabilities, approved onboarding transition | — | — | R and allowed audited role/status transitions | — |
+| Trainer application and profile | Submit, read own decision, update own approved profile | R of approved trainer directory fields | Same as owner for their own trainer profile | Review, approve, reject or revoke | — |
+| Coaching relationship | Trainee requests, both participants read own history and disconnect | — | Invited trainer accepts/rejects pending request | Review related audit metadata | — |
+| Food catalog and linked details | C/R/U/D for own definitions, report any visible food | R of active foods, C of own, report | Same as other active account | R/U/D of catalog, moderate reports, manage categories | — |
+| Favorites and private diary categories | C/R/U/D for own | — | R of categories when editing diary data | — | Scoped R if included in granted area |
+| Private meals and program trees | C/R/U/D | — | C/R/U/D within trainee scope, including assignment copies | — | Scoped R through support workflow |
+| Community meals | Publish/unpublish intentionally shared fields | R of published projection, copy into own meals | Same community access plus scoped trainee access | Same community access through personal role | — |
+| Diary entries, water and nutrition targets | C/R/U/D on entries, append target changes | — | C/R/U/D on entries and append target changes for trainee | — | Scoped R through support workflow |
+| Shared diary and workout comments | R of comments on own data, applicable own comment actions | — | R of shared comments, C and own comment actions | — | Scoped R only if expressly included |
+| Habits and completions | C/R/U/D | — | R and manage assigned or trainee habits, see completions | C/R/U/D for global suggestions and categories | Scoped R through support workflow |
+| Private exercises and measurement types | C/R/U/D for own definitions | — | R of trainee definitions needed for coaching | — | Scoped R through support workflow |
+| Global exercises and reference catalogs | R | R | Manage global exercises within trainer privileges | Manage global exercises and reference data | — |
+| Workout sessions and sets | C/R/U/D through workout workflows | — | R, comment and audited historical corrections | — | Scoped R through support workflow |
+| Measurements, goals, reports, records and achievements | C/R/U/D for own measurements and goals, R of derived data | — | C/R/U/D for measurements and goals, R of permitted trainee reports and progress | Manage rule definitions and read aggregate platform counts | Scoped R through support workflow |
+| XP ledger and award issuance | R of own awards, no direct writes | — | R of permitted trainee achievement progress | Manage supported rules and reward amounts | — |
+| Private coaching notes | No trainee access | — | C/R/U/D by author with active accepted relationship | — | — |
+| Notifications | R, mark read and delete own | — | Same rights to own notifications | — | — |
+| Audit records and support grants | R of filtered changes affecting the account | — | Same rights to changes affecting their own data | R of minimal audit fields, controlled grant review | R of own grant scope and expiry |
+| Data export and account deletion | Request own export or request deletion with confirmation and reauthentication | — | — | Use administrative account status workflows | — |
+
+Unauthenticated visitors can load the site, read public legal pages and use Auth entry points. They receive no application data from protected tables or functions. Ineligible, suspended, banned or deletion-pending accounts have no ordinary app access even with an unexpired session. Any permitted account recovery, appeal or privacy action uses a narrowly scoped path.
+
+Trainer privileges require an approved trainer role and current active status for both participants, plus a matching accepted relationship. Withdrawing any prerequisite removes access from fresh database operations after the change commits. Disconnecting one trainer preserves access for other eligible trainers. Former-trainer notifications can retain a generic outcome where appropriate. Gate detailed content and target links by current relationship access.
+
+## Enforcement
+
+- Keep internal tables and authorization helpers outside exposed API schemas where feasible. Grant only the required operations. Enable RLS on exposed tables and validate every verb with role-appropriate policies. Use both current-row and proposed-row checks for updates. Derive actors from the authenticated identity. Protect subject, owner, role, audit and snapshot columns from direct client edits.
+- Resolve status, role and relationship in PostgreSQL for each protected operation. Treat token claims and browser route guards as insufficient evidence for current permissions. Test cross-subject foreign keys, child tables and nested reads. Use invoker views where appropriate, and scope aggregate, projection and RPC reads before accessing protected sources. [Supabase RLS guidance](https://supabase.com/docs/guides/database/postgres/row-level-security)
+- Use invoker functions by default. Where a definer is needed, use an explicit secure search path, qualified relations, restricted execute grants and validation of actor, subject, affected rows and state transition. Write audit and notification records through trusted paths. Handle partial failure transactionally.
+- Apply standard input validation and sensible limits on search, pagination and mutation payloads. Treat user-generated text as plain text. Validate external URLs and make external navigation safe. Rate-limit abuse-prone routes and use generic outcomes where account enumeration is possible. Keep auth callbacks allowlisted and do not log codes or tokens.
+- Only the public Supabase URL and publishable key belong in the static build. Keep privileged keys in managed server environments. Use least privilege for GitHub Actions, pin workflow dependencies and isolate production deployment from untrusted pull request code.
+
+## Privacy and operations
+
+Support grants are an exceptional read path. Require a legitimate reason, a specific subject and explicit resource scope, a separate authorized approver, expiry and immediate revocation. Record grant lifecycle and each privileged access before returning data. Exclude private notes from this workflow. Access to notes for a legally required request goes through the designated privacy process.
+
+Audit role and status changes, relationship transitions, target changes, coaching writes and support access. Store minimal metadata instead of copying sensitive content. Show users an actor-attributed history for relevant changes to their own data. Exclude note contents and private-note metadata from user-facing audit feeds. Clients cannot insert, rewrite or delete audit events.
+
+Provide account exports as JSON and CSV where appropriate, and restrict generated data and download access to the owner. Delete accounts through a privileged, reauthenticated workflow with an idempotent retry path across database cleanup and Auth deletion. Disable ordinary access while deletion is in progress. Delete or anonymize personal data under the approved retention policy and review anonymization for retained catalog contributions.
+
+Publish reviewed privacy and terms pages, version consent records and keep the production minor-registration switch disabled until Belgian and European requirements are verified. Final consent, age verification, retention, support and deletion policies require operator approval before launch. Avoid third-party tracking and keep camera footage on the device.

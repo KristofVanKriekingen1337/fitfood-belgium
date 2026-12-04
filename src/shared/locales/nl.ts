@@ -102,11 +102,12 @@ const nl: typeof en = {
     missingPassword: "Voer je wachtwoord in.",
     invalidCredentials:
       "Controleer je e-mailadres en wachtwoord en probeer opnieuw.",
-    confirmEmail: "Bekijk je inbox voor de bevestigingslink.",
+    confirmEmail:
+      "Bekijk je inbox en open de bevestigingslink in de browser waarin je je hebt geregistreerd.",
     resetSent:
       "Als er een account voor dit adres bestaat, ontvang je een herstellink.",
     callbackError:
-      "Deze link kon niet worden geverifieerd. Vraag een nieuwe link aan.",
+      "Aanmelden via deze link is niet gelukt. Heb je je e-mailadres al bevestigd? Meld je dan aan met je wachtwoord. Kies Wachtwoord vergeten? voor een nieuwe herstellink.",
     providerGoogle: "Doorgaan met Google",
     providerDiscord: "Doorgaan met Discord",
     or: "of",

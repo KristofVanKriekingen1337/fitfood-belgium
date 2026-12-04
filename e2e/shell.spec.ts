@@ -1,6 +1,18 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
+test("an expired email link leads to password sign-in", async ({ page }) => {
+  await page.goto("./#error=access_denied&error_code=otp_expired");
+  await expect(page.getByRole("alert")).toContainText(
+    "If you’ve already confirmed your email, sign in with your password.",
+  );
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Forgot password?" }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/\/fitfood\/#\/$/);
+});
+
 test("deep links, language and accessibility at the Pages base path", async ({
   page,
 }) => {

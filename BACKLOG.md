@@ -7,7 +7,7 @@ Phase 0 established the design baseline. Use the [product specification](docs/pr
 | Phase | Current implementation and remaining acceptance work |
 | --- | --- |
 | 0–1 | Git baseline, bilingual app shell, dependency lock, local Supabase config, Pages workflow and automated checks are in place. Validate the complete disposable stack and CI jobs on a Docker-capable runner and generate the Supabase schema types from that stack. |
-| 2 | Email authentication, optional OAuth, adult attestation, profile settings, trainer applications, additive role grants and account moderation are implemented. Verify real email flows and enabled providers in the target environments. |
+| 2 | Email authentication, optional OAuth, adult attestation, profile settings, trainer applications, additive role grants and account moderation are implemented. Hosted confirmation and password sign-in were verified. Browser tests cover expired link recovery through password sign-in. Verify hosted password reset and enabled OAuth providers. |
 | 3 | Food CRUD, metadata, search, numeric comparisons, favorites, reports and camera/manual barcode input are implemented. Finish catalog moderation UI, duplicate review and device-camera validation. |
 | 4 | Diary planning, historical snapshots, date and entry copying, meals, water, target history and habits are implemented. Finish entry shortcuts, advanced bulk diary actions and checklist integration into the diary. |
 | 5–6 | Exercise catalog and private exercises, program templates, exercise drag ordering, workout start/resume, autosave, explicit set outcomes, history, rest timer and historical edits are implemented. Finish full taxonomy/filtering, substitutions, prior-performance display and program metadata. |

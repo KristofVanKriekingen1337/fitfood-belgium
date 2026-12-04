@@ -31,8 +31,14 @@ async function initializeSession(): Promise<Startup> {
   const tokenHash = url.searchParams.get("token_hash");
   const type = url.searchParams.get("type");
   const code = url.searchParams.get("code");
+  const fragment = url.hash.startsWith("#/")
+    ? new URLSearchParams()
+    : new URLSearchParams(url.hash.slice(1));
   const callbackError =
-    url.searchParams.has("error") || url.searchParams.has("error_code");
+    url.searchParams.has("error") ||
+    url.searchParams.has("error_code") ||
+    fragment.has("error") ||
+    fragment.has("error_code");
   let callbackFailed = callbackError;
   if (tokenHash || code || callbackError) {
     history.replaceState(history.state, "", url.pathname + "#/");

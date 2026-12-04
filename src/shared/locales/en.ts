@@ -100,11 +100,12 @@ export default {
     invalidPassword: "Enter a password with at least 12 characters.",
     missingPassword: "Enter your password.",
     invalidCredentials: "Check your email and password, then try again.",
-    confirmEmail: "Check your inbox for the confirmation link.",
+    confirmEmail:
+      "Check your inbox and open the confirmation link in the browser you used to register.",
     resetSent:
       "If an account exists for this address, a reset link is on its way.",
     callbackError:
-      "This link could not be verified. Request a new link and try again.",
+      "We couldn’t sign you in from this link. If you’ve already confirmed your email, sign in with your password. For a new password reset link, select Forgot password?",
     providerGoogle: "Continue with Google",
     providerDiscord: "Continue with Discord",
     or: "or",

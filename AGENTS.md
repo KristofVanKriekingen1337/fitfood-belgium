@@ -47,3 +47,7 @@ Acceptance criteria and automated checks pass. Type checking, lint, formatting a
 ## Repository skills
 
 Use the applicable workflow in [`.agents/skills/`](.agents/skills/) for feature, database, security, test, UI and reporting changes.
+
+For design interviews, use [`grill-me`](.agents/skills/grill-me/SKILL.md) and its [`grilling`](.agents/skills/grilling/SKILL.md) workflow. Use [`teach`](.agents/skills/teach/SKILL.md) for guided lessons and [`wait-what`](.agents/skills/wait-what/SKILL.md) to revisit an unclear explanation. Use [`code-review`](.agents/skills/code-review/SKILL.md) to check a diff against repository standards and the requested behavior.
+
+These skills are adapted from [Matt Pocock’s skills at revision `72188b2`](https://github.com/mattpocock/skills/tree/72188b29f453b07d5759c56e303e1542cb1cea92). The [upstream MIT license](.agents/skills/MATT-POCOCK-LICENSE) is included in the repository.

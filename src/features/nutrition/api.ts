@@ -1,5 +1,37 @@
 import { backend, result } from "@/shared/backend";
-import type { DiaryDraft, Meal, Targets } from "./model";
+import type { DiaryDayTag, DiaryDraft, Meal, Targets } from "./model";
+
+export async function diaryDayTags(owner: string, day: string) {
+  const rows = await result(
+    backend()
+      .from("diary_day_tags")
+      .select("tag")
+      .eq("owner_id", owner)
+      .eq("logged_on", day),
+  );
+  return rows?.map(({ tag }) => tag) ?? [];
+}
+
+export function setDiaryDayTag(
+  owner: string,
+  day: string,
+  tag: DiaryDayTag,
+  selected: boolean,
+) {
+  const table = backend().from("diary_day_tags");
+  return result(
+    selected
+      ? table.upsert(
+          { logged_on: day, tag },
+          { onConflict: "owner_id,logged_on,tag", ignoreDuplicates: true },
+        )
+      : table
+          .delete()
+          .eq("owner_id", owner)
+          .eq("logged_on", day)
+          .eq("tag", tag),
+  );
+}
 
 export async function entries(id: string, day: string) {
   return (

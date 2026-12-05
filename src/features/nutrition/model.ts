@@ -1,6 +1,14 @@
 import { nutrientKeys } from "@/features/food/model";
 import type { NutrientKey, Nutrients } from "@/features/food/model";
 
+export const diaryDayTagOptions = [
+  "sick",
+  "cheat_day",
+  "work_event",
+  "other",
+] as const;
+export type DiaryDayTag = (typeof diaryDayTagOptions)[number];
+
 export type DiaryDraft = {
   logged_on: string;
   logged_time: string;

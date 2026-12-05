@@ -135,6 +135,58 @@ try {
     .eq("user_id", profile.user_id);
   assert.equal(denied.error?.code, "42501");
 
+  const tag = { logged_on: "2020-02-13", tag: "sick" };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await response(
+      first.from("diary_day_tags").upsert(tag, {
+        onConflict: "owner_id,logged_on,tag",
+        ignoreDuplicates: true,
+      }),
+    );
+  }
+  assert.deepEqual(
+    await response(
+      first.from("diary_day_tags").select("tag").eq("logged_on", tag.logged_on),
+    ),
+    [{ tag: "sick" }],
+  );
+  await response(
+    stranger
+      .from("diary_day_tags")
+      .delete()
+      .eq("owner_id", profile.user_id)
+      .eq("logged_on", tag.logged_on),
+  );
+  assert.deepEqual(
+    await response(
+      stranger
+        .from("diary_day_tags")
+        .select("tag")
+        .eq("owner_id", profile.user_id),
+    ),
+    [],
+  );
+  assert.deepEqual(
+    await response(
+      first.from("diary_day_tags").select("tag").eq("logged_on", tag.logged_on),
+    ),
+    [{ tag: "sick" }],
+  );
+  await response(
+    first
+      .from("diary_day_tags")
+      .delete()
+      .eq("owner_id", profile.user_id)
+      .eq("logged_on", tag.logged_on)
+      .eq("tag", tag.tag),
+  );
+  assert.deepEqual(
+    await response(
+      first.from("diary_day_tags").select("tag").eq("logged_on", tag.logged_on),
+    ),
+    [],
+  );
+
   await response(
     first.auth.resetPasswordForEmail(email, { redirectTo: redirect }),
   );

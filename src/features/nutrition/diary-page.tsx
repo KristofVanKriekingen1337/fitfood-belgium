@@ -14,6 +14,7 @@ import {
   waterEntries,
 } from "./api";
 import { DiaryEditor } from "./diary-editor";
+import { DiaryDayTags } from "./diary-day-tags";
 import { foodMeasurement, localDay, moveDay, summarize } from "./model";
 import type { DiaryEntry } from "./model";
 import { TargetsPanel } from "./targets-panel";
@@ -132,6 +133,7 @@ export function DiaryPage({ profile }: { profile: Profile }) {
           {formatDay}
         </p>
       </div>
+      <DiaryDayTags key={"day-tags-" + day} owner={owner} day={day} />
       {editor && (
         <DiaryEditor
           key={editor === "new" ? "new-" + day : editor.id}

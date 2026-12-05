@@ -21,6 +21,7 @@ import type {
 } from "@/features/habits/api";
 import type { Food, FoodCategory, FoodInput } from "@/features/food/model";
 import type {
+  DiaryDayTag,
   DiaryDraft,
   DiaryEntry,
   Meal,
@@ -76,6 +77,12 @@ export type Database = {
       food_favorites: Table<{ user_id: string; food_id: string }>;
       food_reports: Table<FoodReport>;
       diary_entries: Table<DiaryEntry>;
+      diary_day_tags: {
+        Row: { owner_id: string; logged_on: string; tag: DiaryDayTag };
+        Insert: { logged_on: string; tag: DiaryDayTag };
+        Update: never;
+        Relationships: [];
+      };
       meals: Table<Meal>;
       water_entries: Table<WaterEntry>;
       nutrition_targets: Table<TargetRevision>;

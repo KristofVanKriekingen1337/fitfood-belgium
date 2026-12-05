@@ -30,6 +30,8 @@ Supabase's default confirmation and recovery links use PKCE and should be opened
 
 Account deletion requires the `delete-account` Edge Function, an explicit allowlist in `FITFOOD_ALLOWED_ORIGINS`, and `FITFOOD_DELETE_ACCOUNT_ENABLED=true` on the function. Enable the matching frontend flag after the reviewed deletion process and real integration tests are in place.
 
+For `pnpm test:api`, set `FITFOOD_DELETE_ACCOUNT_ENABLED=true` in the ignored `supabase/functions/.env` before starting the disposable local stack. The suite deletes only the accounts it creates.
+
 [Architecture](ARCHITECTURE.md) · [Database design](docs/database.md) · [Permissions and security](SECURITY.md) · [Product specification](docs/product-spec.md)
 
 <details>

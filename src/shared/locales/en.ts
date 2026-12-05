@@ -33,9 +33,12 @@ export default {
     reactivated: "Account reactivated",
     statistics: "Platform statistics",
     deleteAccount: "Delete my account",
+    deletionTitle: "Are you sure you want to delete your account?",
     deletionHelp:
       "Deletion permanently removes your account and personal tracking records.",
-    deletionConfirm: "I confirm that I want to permanently delete my account.",
+    deletingAccount: "Deleting account…",
+    deletionDone: "Your account has been deleted.",
+    deletionError: "Could not delete your account. Please try again.",
     signInAgain:
       "Sign out and sign in again before confirming account deletion.",
     users: "Registered accounts",

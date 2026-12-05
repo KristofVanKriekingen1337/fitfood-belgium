@@ -1,10 +1,9 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { FunctionsHttpError } from "@supabase/supabase-js";
 import { Download, ShieldCheck } from "lucide-react";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { backend, result } from "@/shared/backend";
 import { Button, Notice, Spinner } from "@/shared/ui";
+import { AccountDeletion } from "./account-deletion";
 
 const events: Record<string, string> = {
   trainer_approved: "coaching.noticeApproved",
@@ -63,8 +62,6 @@ function diaryCsv(data: Record<string, unknown>) {
 
 export function PrivacyPage({ id }: { id: string }) {
   const { t, i18n } = useTranslation();
-  const [confirm, setConfirm] = useState(false);
-  const showDeletion = import.meta.env.VITE_ENABLE_ACCOUNT_DELETION === "true";
   const eventsQuery = useQuery({
     queryKey: ["account-activity", id],
     queryFn: () => result(backend().rpc("my_account_activity")),
@@ -80,32 +77,6 @@ export function PrivacyPage({ id }: { id: string }) {
   const date = new Intl.DateTimeFormat(i18n.language, {
     dateStyle: "medium",
     timeStyle: "short",
-  });
-  const deletion = useMutation({
-    mutationFn: async () => {
-      try {
-        await result(
-          backend().functions.invoke("delete-account", {
-            body: { confirm: true },
-          }),
-        );
-      } catch (error) {
-        if (error instanceof FunctionsHttpError) {
-          const response = await error.context
-            .clone()
-            .json()
-            .catch(() => null);
-          if (
-            response?.outcome === "reauthenticate" ||
-            response?.outcome === "sign-in-required"
-          ) {
-            throw new Error("privacy.signInAgain", { cause: error });
-          }
-        }
-        throw new Error("common.error", { cause: error });
-      }
-      await backend().auth.signOut({ scope: "local" });
-    },
   });
   return (
     <div className="page-stack">
@@ -137,32 +108,7 @@ export function PrivacyPage({ id }: { id: string }) {
           <Notice tone="error">{t("common.error")}</Notice>
         )}
       </section>
-      {showDeletion && (
-        <section className="panel form-stack">
-          <h2>{t("privacy.deleteAccount")}</h2>
-          <p className="muted">{t("privacy.deletionHelp")}</p>
-          <label className="check-label">
-            <input
-              type="checkbox"
-              checked={confirm}
-              onChange={(event) => setConfirm(event.target.checked)}
-            />
-            {t("privacy.deletionConfirm")}
-          </label>
-          <div>
-            <Button
-              variant="outline"
-              disabled={!confirm || deletion.isPending}
-              onClick={() => deletion.mutate()}
-            >
-              {t("privacy.deleteAccount")}
-            </Button>
-          </div>
-          {deletion.isError && (
-            <Notice tone="error">{t(deletion.error.message)}</Notice>
-          )}
-        </section>
-      )}
+      <AccountDeletion />
       <section className="panel form-stack">
         <h2>
           <ShieldCheck size={20} className="inline-icon" aria-hidden="true" />

@@ -1,6 +1,36 @@
+import { FunctionsHttpError } from "@supabase/supabase-js";
 import { backend, result } from "@/shared/backend";
 import type { Language } from "@/shared/i18n";
 import type { AvatarName } from "@/shared/ui";
+
+export async function deleteOwnAccount() {
+  const client = backend();
+  try {
+    const response = await result(
+      client.functions.invoke<{ outcome: string }>("delete-account", {
+        body: { confirm: true },
+      }),
+    );
+    if (response?.outcome !== "deleted")
+      throw new Error("Unexpected deletion response");
+  } catch (error) {
+    if (error instanceof FunctionsHttpError) {
+      const response = await error.context
+        .clone()
+        .json()
+        .catch(() => null);
+      if (
+        response?.outcome === "reauthenticate" ||
+        response?.outcome === "sign-in-required"
+      ) {
+        throw new Error("privacy.signInAgain", { cause: error });
+      }
+    }
+    throw new Error("privacy.deletionError", { cause: error });
+  }
+  // The account is already deleted even if Auth cannot finish signing out.
+  await client.auth.signOut({ scope: "local" }).catch(() => undefined);
+}
 
 export type Profile = {
   user_id: string;

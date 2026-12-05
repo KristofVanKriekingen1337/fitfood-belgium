@@ -14,7 +14,7 @@ Phase 0 established the design baseline. Use the [product specification](docs/pr
 | 7 | Trainer discovery and connections, scoped trainee details, independent program assignments, basic diary and target changes, workout corrections and author-only notes are implemented. Finish shared comments, trainer profile editing and the full set of trainee management workflows. |
 | 8 | Nutrition and training reports, records and body measurements are implemented with date filtering and accessible tables. Finish multi-series and cross-metric charts, food contribution views, extended movement metrics and trainer reporting. |
 | 9 | Personal goals, opt-in achievements, XP and core coaching notifications are implemented. Finish dashboard customization, global search, supported rules and notification coverage. |
-| 10 | Role and status administration, aggregate statistics, own exports, activity history and the gated deletion function are implemented. Finish approved terms/consent/retention, support-access workflow, catalog administration and complete demo fixtures. |
+| 10 | Role and status administration, aggregate statistics, own exports, activity history and confirmed self-service deletion from Profile and Data and privacy are implemented. Finish approved terms/consent/retention, support-access workflow, catalog administration and complete demo fixtures. |
 | 11 | The static build, embedded SQL and production-build browser smoke tests passed locally. The smoke tests cover desktop and mobile Chromium, Firefox and WebKit with fixture responses. Run real Auth/PostgREST, Edge Function, device-camera, broader browser and accessibility, load and production release checks before launch. |
 
 ## Phase plan

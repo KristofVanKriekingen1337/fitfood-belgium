@@ -1,6 +1,7 @@
 import type {
   Account,
   AdminMember,
+  AdminTrainerApplication,
   Profile,
   TrainerApplication,
 } from "@/features/account/api";
@@ -99,6 +100,10 @@ export type Database = {
     };
     Views: Record<never, never>;
     Functions: {
+      admin_trainer_applications: Rpc<
+        { p_offset?: number },
+        AdminTrainerApplication[]
+      >;
       get_account: Rpc<Record<never, never>, Account[]>;
       complete_onboarding: Rpc<ProfileParameters & { p_adult: boolean }>;
       update_profile: Rpc<ProfileParameters>;

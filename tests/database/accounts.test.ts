@@ -81,12 +81,35 @@ describe("account authorization", () => {
         "select id from public.trainer_applications",
       )
     ).rows[0]!;
+    const adminApplications =
+      "select id, applicant_id, applicant_username, status from public.admin_trainer_applications()";
+    expect((await db.query(adminApplications)).rows).toEqual([]);
+    await actor(db);
+    await expect(db.query(adminApplications)).rejects.toMatchObject({
+      code: "42501",
+    });
+    await actor(db, trainee);
+    await db.query(
+      "select public.update_profile('updated_trainee', 'Test Member', 'bolt', 'en', 'Europe/Brussels', 'metric')",
+    );
     const review =
       "select public.review_trainer($1, $2, 'Reviewed application')";
     await expect(
       db.query(review, [application.id, "approved"]),
     ).rejects.toMatchObject({ code: "42501" });
     await actor(db, admin);
+    expect((await db.query(adminApplications)).rows).toEqual([
+      {
+        id: application.id,
+        applicant_id: trainee,
+        applicant_username: "updated_trainee",
+        status: "pending",
+      },
+    ]);
+    expect(
+      (await db.query("select * from public.admin_trainer_applications(25)"))
+        .rows,
+    ).toEqual([]);
     await db.query(review, [application.id, "approved"]);
     await actor(db, trainee);
     expect((await db.query(ownStatus)).rows).toEqual([

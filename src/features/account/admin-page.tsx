@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Button, Field, Notice, Spinner } from "@/shared/ui";
 import { backend, result } from "@/shared/backend";
 import {
-  listApplications,
+  listAdminApplications,
   listMembers,
   modifyAccount,
   reviewApplication,
@@ -55,7 +55,7 @@ export function AdminPage({ actor }: { actor: string }) {
   const queryKey = ["admin", actor];
   const applications = useQuery({
     queryKey: [...queryKey, "applications", offset],
-    queryFn: () => listApplications(offset),
+    queryFn: () => listAdminApplications(offset),
     enabled: view === "applications",
   });
   const members = useQuery({
@@ -226,6 +226,14 @@ export function AdminPage({ actor }: { actor: string }) {
           <article className="panel form-stack" key={application.id}>
             <h2>{t(statusLabel[application.status])}</h2>
             <dl className="detail-list">
+              <div>
+                <dt>{t("account.username")}</dt>
+                <dd>
+                  {application.applicant_username
+                    ? `@${application.applicant_username}`
+                    : t("common.none")}
+                </dd>
+              </div>
               <div>
                 <dt>{t("account.trainerBio")}</dt>
                 <dd>{application.biography}</dd>

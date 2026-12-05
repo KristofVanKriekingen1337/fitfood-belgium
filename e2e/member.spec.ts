@@ -1,11 +1,14 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test as base } from "@playwright/test";
 import type { FoodInput } from "../src/features/food/model";
 import type { DiaryDraft } from "../src/features/nutrition/model";
 
 const member = "45000000-0000-4000-8000-000000000001";
+const test = base.extend<{ admin: boolean }>({
+  admin: [false, { option: true }],
+});
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page, admin }) => {
   const enc = (value: object) =>
     Buffer.from(JSON.stringify(value)).toString("base64url");
   const user = {
@@ -63,7 +66,7 @@ test.beforeEach(async ({ page }) => {
     if (url.pathname === "/rest/v1/rpc/get_account") {
       await route.fulfill({
         headers,
-        json: [{ status: "active", trainer: false, admin: false }],
+        json: [{ status: "active", trainer: false, admin }],
       });
       return;
     }
@@ -133,6 +136,62 @@ test("signs in, navigates the member dashboard and loads a dated diary link", as
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
     .analyze();
   expect(result.violations).toEqual([]);
+});
+
+test.describe("trainer application reviews", () => {
+  test.use({ admin: true });
+
+  test("identifies each pending trainer application by username", async ({
+    page,
+  }) => {
+    const applications = [
+      {
+        id: "45000000-0000-4000-8000-000000000011",
+        applicant_id: "45000000-0000-4000-8000-000000000021",
+        applicant_username: "coach_sam",
+      },
+      {
+        id: "45000000-0000-4000-8000-000000000012",
+        applicant_id: "45000000-0000-4000-8000-000000000022",
+        applicant_username: "coach_alex",
+      },
+    ];
+    await page.route("**/rpc/admin_trainer_applications", async (route) => {
+      if (route.request().method() === "OPTIONS") return route.fallback();
+      expect(route.request().postDataJSON()).toEqual({ p_offset: 0 });
+      await route.fulfill({
+        headers: { "access-control-allow-origin": "*" },
+        json: applications.map((application) => ({
+          ...application,
+          biography: "Training biography",
+          specialties: "Strength",
+          qualifications: "Training certification",
+          experience: "Coaching experience",
+          motivation: "Support trainees",
+          website_url: null,
+          status: "pending",
+          created_at: "2026-02-13T00:00:00Z",
+        })),
+      });
+    });
+
+    await page.goto("./#/administration");
+    const pending = page.getByRole("article").filter({
+      has: page.getByRole("heading", { name: "Pending review" }),
+    });
+    await expect(pending).toHaveCount(2);
+    for (const { applicant_username: username } of applications) {
+      const application = pending.filter({
+        has: page.getByText(`@${username}`, { exact: true }),
+      });
+      await expect(
+        application.getByText("Username", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        application.getByRole("button", { name: "Approve" }),
+      ).toBeVisible();
+    }
+  });
 });
 
 test("confirms account deletion from Profile and handles a stale session", async ({

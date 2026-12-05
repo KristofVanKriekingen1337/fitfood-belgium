@@ -88,6 +88,10 @@ export type TrainerApplication = Omit<ApplicationValues, "website"> & {
   created_at: string;
 };
 
+export type AdminTrainerApplication = TrainerApplication & {
+  applicant_username: string | null;
+};
+
 export type AdminMember = {
   user_id: string;
   username: string;
@@ -132,7 +136,7 @@ export function saveProfile(values: ProfileValues, onboarding: boolean) {
   );
 }
 
-export async function listApplications(offset: number, applicant?: string) {
+export async function listApplications(offset: number, applicant: string) {
   const query = backend()
     .from("trainer_applications")
     .select(
@@ -140,10 +144,16 @@ export async function listApplications(offset: number, applicant?: string) {
     )
     .order("created_at", { ascending: false })
     .order("id")
+    .eq("applicant_id", applicant)
     .range(offset, offset + 24);
+  return (await result(query)) ?? [];
+}
+
+export async function listAdminApplications(offset: number) {
   return (
-    (await result(applicant ? query.eq("applicant_id", applicant) : query)) ??
-    []
+    (await result(
+      backend().rpc("admin_trainer_applications", { p_offset: offset }),
+    )) ?? []
   );
 }
 

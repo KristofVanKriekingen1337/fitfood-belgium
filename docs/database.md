@@ -22,7 +22,7 @@ erDiagram
 | --- | --- |
 | `profiles`, `user_preferences`, `account_status` | One per identity. Normalize and uniquely index usernames. Profile stores display name and predefined avatar. Preferences hold locale, timezone, units and feature settings. Account status controls onboarding eligibility, suspension, ban and deletion in progress. Keep email in Auth. |
 | `user_roles`, `consent_records` | Unique active role per identity and role type. Every eligible authenticated account inherits trainee access. Trainer and admin are additive grants. Consent stores policy version, action and time with minimal age eligibility evidence governed by the approved policy. |
-| `trainer_applications`, `trainer_profiles` | One pending application per applicant. Preserve decisions and their actors. Directory projects only approved, active trainer profiles and deliberately published fields. |
+| `trainer_applications`, `trainer_profiles` | One pending application per applicant. Preserve decisions and their actors. The administrator review query includes the applicant's current username. Directory projects only approved, active trainer profiles and deliberately published fields. |
 | `trainer_relationships`, `trainer_relationship_history`, `trainer_private_notes` | Distinct trainer and trainee IDs, with a unique live pair across pending and accepted states. A later request creates a new relationship ID, so disconnection and reconnection do not restore access to old private notes. History appends previous/new state, actor and time. A note belongs to its author and relationship. |
 
 ## Nutrition and habits

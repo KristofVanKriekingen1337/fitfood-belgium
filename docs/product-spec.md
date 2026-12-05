@@ -530,6 +530,8 @@ Application statuses:
 
 Only administrators can approve trainer applications.
 
+The administration review list shows the applicant's current username with each application.
+
 Trainer profiles may include specialties such as:
 
 - Nutrition.

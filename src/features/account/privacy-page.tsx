@@ -14,6 +14,7 @@ const events: Record<string, string> = {
   coaching_rejected: "privacy.rejected",
   coaching_disconnected: "privacy.disconnected",
   nutrition_targets_changed: "privacy.targetsChanged",
+  trainer_measurement_added: "privacy.measurementAdded",
   account_suspended: "privacy.suspended",
   account_banned: "privacy.banned",
   account_active: "privacy.reactivated",

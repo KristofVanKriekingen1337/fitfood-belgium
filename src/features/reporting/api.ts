@@ -51,6 +51,11 @@ export type BodyMeasurement = {
   quantity: number;
   created_at: string;
 };
+export type MeasurementDraft = Pick<
+  BodyMeasurement,
+  "measured_on" | "metric" | "quantity"
+>;
+export type CoachingReport = { actor: string; relation: string };
 
 export async function nutritionDays(
   id: string,
@@ -127,12 +132,23 @@ export async function bodyMeasurements(
   );
 }
 
-export function saveMeasurement(
-  data: Pick<BodyMeasurement, "measured_on" | "metric" | "quantity">,
-  id?: string,
-) {
+export function saveMeasurement(data: MeasurementDraft, id?: string) {
   const table = backend().from("body_measurements");
   return result(id ? table.update(data).eq("id", id) : table.insert(data));
+}
+
+export function addCoachingMeasurement(
+  relation: string,
+  data: MeasurementDraft,
+) {
+  return result(
+    backend().rpc("add_coaching_measurement", {
+      p_relation: relation,
+      p_measured_on: data.measured_on,
+      p_metric: data.metric,
+      p_quantity: data.quantity,
+    }),
+  );
 }
 
 export function removeMeasurement(id: string) {

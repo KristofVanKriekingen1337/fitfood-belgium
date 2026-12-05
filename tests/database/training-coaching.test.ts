@@ -264,6 +264,139 @@ it("lets only the requester cancel a pending request and sends new requests unde
   ).toEqual([{ actor_id: secondMember, subject_id: secondMember }]);
 });
 
+it("shares trainee reports and accepts audited measurements only during an active relationship", async () => {
+  const day = "2026-02-13";
+  await actor(db, secondMember);
+  const relation = (
+    await db.query<{ id: string }>("select public.request_coaching($1) as id", [
+      secondTrainer,
+    ])
+  ).rows[0]!.id;
+  await db.query(
+    "insert into public.body_measurements(measured_on, metric, quantity) values ($1, 'bodyweight', 80)",
+    [day],
+  );
+  await db.query(
+    "insert into public.water_entries(logged_on, millilitres) values ($1, 1200)",
+    [day],
+  );
+  const exercise = (
+    await db.query<{ id: string }>(
+      "select id from public.exercises where name_en = 'Pull-up'",
+    )
+  ).rows[0]!.id;
+  await db.exec("reset role");
+  await db.query(
+    "insert into public.workouts(owner_id, title, workout_day, status, actual) values ($1, 'Report workout', $2, 'completed', $3)",
+    [
+      secondMember,
+      day,
+      JSON.stringify([
+        {
+          exercise_id: exercise,
+          sets: [{ status: "completed", actual: { reps: 10 } }],
+        },
+      ]),
+    ],
+  );
+
+  const add = "select public.add_coaching_measurement($1, $2, $3, $4) as id";
+  const weight = [relation, day, "bodyweight", 81.5];
+  const body =
+    "select quantity from public.body_measurements where owner_id = $1";
+  const nutrition =
+    "select actual from public.nutrition_daily($1, $2, $2, 'water')";
+  const training =
+    "select actual from public.training_daily($1, $2, $2, $3, 'reps')";
+  const record = "select value from public.personal_best($1, $2, 'reps')";
+  await actor(db, secondTrainer);
+  await expect(db.query(add, weight)).rejects.toMatchObject({ code: "42501" });
+  expect((await db.query(nutrition, [secondMember, day])).rows).toEqual([]);
+  expect(
+    (await db.query(training, [secondMember, day, exercise])).rows,
+  ).toEqual([]);
+  expect((await db.query(body, [secondMember])).rows).toEqual([]);
+  await db.query("select public.change_coaching($1, 'accepted')", [relation]);
+
+  await actor(db, member);
+  await expect(db.query(add, weight)).rejects.toMatchObject({ code: "42501" });
+  expect((await db.query(record, [secondMember, exercise])).rows).toEqual([]);
+  await actor(db);
+  await expect(db.query(add, weight)).rejects.toMatchObject({ code: "42501" });
+  await actor(db, secondTrainer);
+  expect((await db.query(nutrition, [secondMember, day])).rows).toEqual([
+    { actual: "1200" },
+  ]);
+  expect(
+    (await db.query(training, [secondMember, day, exercise])).rows,
+  ).toEqual([{ actual: "10" }]);
+  expect((await db.query(record, [secondMember, exercise])).rows).toEqual([
+    { value: "10" },
+  ]);
+  await expect(
+    db.query(add, [relation, day, "body_fat", 101]),
+  ).rejects.toMatchObject({ code: "23514" });
+  await expect(
+    db.query(add, [relation, "2099-01-01", "bodyweight", 80]),
+  ).rejects.toMatchObject({ code: "22023" });
+  const saved = (await db.query<{ id: string }>(add, weight)).rows[0]!.id;
+  expect(
+    (await db.query(body + " order by quantity", [secondMember])).rows,
+  ).toEqual([{ quantity: "80.000" }, { quantity: "81.500" }]);
+  expect(
+    (
+      await db.query(
+        "update public.body_measurements set quantity = 50 where id = $1 returning id",
+        [saved],
+      )
+    ).rows,
+  ).toEqual([]);
+
+  await actor(db, secondMember);
+  expect(
+    (
+      await db.query(
+        "select owner_id, quantity from public.body_measurements where id = $1",
+        [saved],
+      )
+    ).rows,
+  ).toEqual([{ owner_id: secondMember, quantity: "81.500" }]);
+  expect(
+    (
+      await db.query(
+        "select action from public.my_account_activity() where action = 'trainer_measurement_added'",
+      )
+    ).rows,
+  ).toEqual([{ action: "trainer_measurement_added" }]);
+  await db.query("select public.change_coaching($1, 'disconnected')", [
+    relation,
+  ]);
+  await actor(db, secondTrainer);
+  await expect(db.query(add, weight)).rejects.toMatchObject({ code: "42501" });
+  expect((await db.query(nutrition, [secondMember, day])).rows).toEqual([]);
+  expect(
+    (await db.query(training, [secondMember, day, exercise])).rows,
+  ).toEqual([]);
+  expect((await db.query(record, [secondMember, exercise])).rows).toEqual([]);
+  expect((await db.query(body, [secondMember])).rows).toEqual([]);
+
+  await db.exec("reset role");
+  expect(
+    (
+      await db.query(
+        "select actor_id, subject_id, action from private.audit_logs where resource_id = $1",
+        [saved],
+      )
+    ).rows,
+  ).toEqual([
+    {
+      actor_id: secondTrainer,
+      subject_id: secondMember,
+      action: "trainer_measurement_added",
+    },
+  ]);
+});
+
 it("computes consecutive local checklist dates and cascades deleted completions", async () => {
   await actor(db, member);
   const {

@@ -21,7 +21,7 @@ An eligible signed-in user can act as a trainee for their own data. Trainer and 
 | Private exercises and measurement types | C/R/U/D for own definitions | — | R of trainee definitions needed for coaching | — | Scoped R through support workflow |
 | Global exercises and reference catalogs | R | R | Manage global exercises within trainer privileges | Manage global exercises and reference data | — |
 | Workout sessions and sets | C/R/U/D through workout workflows | — | R, comment and audited historical corrections | — | Scoped R through support workflow |
-| Measurements, goals, reports, records and achievements | C/R/U/D for own measurements and goals, R of derived data | — | C/R/U/D for measurements and goals, R of permitted trainee reports and progress | Manage rule definitions and read aggregate platform counts | Scoped R through support workflow |
+| Measurements, goals, reports, records and achievements | C/R/U/D for own measurements and goals, R of derived data | — | C/R of trainee measurements, C/R/U/D for trainee goals, R of permitted trainee reports and progress | Manage rule definitions and read aggregate platform counts | Scoped R through support workflow |
 | XP ledger and award issuance | R of own awards, no direct writes | — | R of permitted trainee achievement progress | Manage supported rules and reward amounts | — |
 | Private coaching notes | No trainee access | — | C/R/U/D by author with active accepted relationship | — | — |
 | Notifications | R, mark read and delete own | — | Same rights to own notifications | — | — |

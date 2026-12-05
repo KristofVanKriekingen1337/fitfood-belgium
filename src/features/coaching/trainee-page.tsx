@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
+import { z } from "zod";
 import {
   effectiveTargets,
   entries,
@@ -35,8 +36,9 @@ export function TraineePage({ actor }: { actor: string }) {
   });
   const subject = member.isSuccess ? member.data?.user_id : undefined;
   const today = localDay(member.data?.timezone ?? "Europe/Brussels");
-  const [pickedDay, setDay] = useState("");
-  const day = pickedDay || today;
+  const [search, setSearch] = useSearchParams();
+  const pickedDay = z.iso.date().safeParse(search.get("date"));
+  const day = pickedDay.success ? pickedDay.data : today;
   const [foodEdit, setFoodEdit] = useState<DiaryEntry | "new">();
   const [foodDelete, setFoodDelete] = useState("");
   const [targetsOpen, setTargetsOpen] = useState(false);
@@ -125,6 +127,20 @@ export function TraineePage({ actor }: { actor: string }) {
       <Notice>
         {t("coaching.viewing", { name: member.data?.display_name })}
       </Notice>
+      <div className="actions">
+        <Link
+          className="button button-outline"
+          to={"/coaching/" + id + "/progress"}
+        >
+          {t("reporting.title")}
+        </Link>
+        <Link
+          className="button button-outline"
+          to={"/coaching/" + id + "/progress?tab=body"}
+        >
+          {t("reporting.body")}
+        </Link>
+      </div>
       {data.isPending && <Spinner />}
       {data.isError && (
         <div className="actions">
@@ -148,7 +164,7 @@ export function TraineePage({ actor }: { actor: string }) {
                 value={day}
                 onChange={(event) => {
                   if (event.target.value) {
-                    setDay(event.target.value);
+                    setSearch({ date: event.target.value }, { replace: true });
                     setFoodEdit(undefined);
                     setFoodDelete("");
                   }

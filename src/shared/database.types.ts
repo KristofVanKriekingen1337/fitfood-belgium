@@ -100,6 +100,15 @@ export type Database = {
     };
     Views: Record<never, never>;
     Functions: {
+      add_coaching_measurement: Rpc<
+        {
+          p_relation: string;
+          p_measured_on: string;
+          p_metric: string;
+          p_quantity: number;
+        },
+        string
+      >;
       admin_trainer_applications: Rpc<
         { p_offset?: number },
         AdminTrainerApplication[]

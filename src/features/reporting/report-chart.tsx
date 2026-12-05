@@ -19,10 +19,10 @@ type Props = {
   unit: string;
   mode: "line" | "bar";
   target: boolean;
-  diaryLinks?: boolean;
+  diaryPath?: string;
 };
 
-export function ReportChart({ rows, unit, mode, target, diaryLinks }: Props) {
+export function ReportChart({ rows, unit, mode, target, diaryPath }: Props) {
   const { t, i18n } = useTranslation();
   const number = new Intl.NumberFormat(i18n.language, {
     maximumFractionDigits: 2,
@@ -131,8 +131,11 @@ export function ReportChart({ rows, unit, mode, target, diaryLinks }: Props) {
               {rows.map((row) => (
                 <tr key={row.day}>
                   <th scope="row">
-                    {diaryLinks ? (
-                      <Link to={"/diary?date=" + row.day} className="text-link">
+                    {diaryPath ? (
+                      <Link
+                        to={diaryPath + "?date=" + row.day}
+                        className="text-link"
+                      >
                         {formatDay(row.day)}
                       </Link>
                     ) : (

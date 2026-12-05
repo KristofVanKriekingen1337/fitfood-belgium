@@ -638,6 +638,8 @@ Include:
 
 Trainers must also have access to their own personal fitness dashboard.
 
+The trainee's Progress page uses the same nutrition, training and measurement charts as their personal dashboard. Reports link to the trainee's diary and workouts. A connected trainer can log new body measurements from that page.
+
 Clearly distinguish between editing personal data and editing trainee data.
 
 Display a visible banner when a trainer is viewing or modifying a trainee's data.

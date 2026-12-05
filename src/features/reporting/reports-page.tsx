@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Award } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import type { Profile } from "@/features/account/api";
 import { nutrientKeys } from "@/features/food/model";
 import { localDay, moveDay } from "@/features/nutrition/model";
@@ -11,19 +11,32 @@ import { exerciseName, unitFor } from "@/features/training/model";
 import type { Exercise, Measurement } from "@/features/training/model";
 import { Button, Field, Notice, Select, Spinner } from "@/shared/ui";
 import { nutritionDays, personalBest, trainingDays } from "./api";
-import type { NutritionMetric } from "./api";
+import type { CoachingReport, NutritionMetric } from "./api";
 import { BodyPanel } from "./body-panel";
 import { datePresets, groupNutrition, periodStart } from "./model";
 import type { DatePreset, Group } from "./model";
 import { ReportChart } from "./report-chart";
 
-export function ReportsPage({ profile }: { profile: Profile }) {
+export function ReportsPage({
+  profile,
+  coaching,
+}: {
+  profile: Profile;
+  coaching?: CoachingReport;
+}) {
   const { t, i18n } = useTranslation();
   const today = localDay(profile.timezone);
   const id = profile.user_id;
-  const [tab, setTab] = useState<"nutrition" | "training" | "body">(
-    "nutrition",
-  );
+  const [search, setSearch] = useSearchParams();
+  const requestedTab = search.get("tab");
+  const tab =
+    requestedTab === "training" || requestedTab === "body"
+      ? requestedTab
+      : "nutrition";
+  const coachingPath = coaching && "/coaching/" + coaching.relation;
+  const key = coaching
+    ? ["coaching-data", coaching.actor, coaching.relation, "reports", id]
+    : ["reports", id];
   const [period, setPeriod] = useState<DatePreset>("days30");
   const [from, setFrom] = useState(periodStart(today, "days30"));
   const [to, setTo] = useState(today);
@@ -36,12 +49,12 @@ export function ReportsPage({ profile }: { profile: Profile }) {
   const [best, setBest] = useState(false);
   const valid = Boolean(from && to && from <= to && to <= moveDay(from, 729));
   const nutrition = useQuery({
-    queryKey: ["reports", id, "nutrition", from, to, metric],
+    queryKey: [...key, "nutrition", from, to, metric],
     queryFn: () => nutritionDays(id, from, to, metric),
     enabled: valid && tab === "nutrition",
   });
   const training = useQuery({
-    queryKey: ["reports", id, "training", from, to, exercise?.id, measure],
+    queryKey: [...key, "training", from, to, exercise?.id, measure],
     queryFn: () =>
       exercise && measure
         ? trainingDays(id, from, to, exercise.id, measure)
@@ -49,7 +62,7 @@ export function ReportsPage({ profile }: { profile: Profile }) {
     enabled: valid && tab === "training" && Boolean(exercise && measure),
   });
   const record = useQuery({
-    queryKey: ["reports", id, "record", exercise?.id, measure],
+    queryKey: [...key, "record", exercise?.id, measure],
     queryFn: () =>
       exercise && measure ? personalBest(id, exercise.id, measure) : null,
     enabled: tab === "training" && Boolean(exercise && measure),
@@ -69,14 +82,14 @@ export function ReportsPage({ profile }: { profile: Profile }) {
     <div className="page-stack">
       <header className="page-heading">
         <h1>{t("reporting.title")}</h1>
-        <p>{t("reporting.subtitle")}</p>
+        {!coaching && <p>{t("reporting.subtitle")}</p>}
       </header>
       <div className="actions">
         {(["nutrition", "training", "body"] as const).map((value) => (
           <Button
             variant="outline"
             aria-pressed={tab === value}
-            onClick={() => setTab(value)}
+            onClick={() => setSearch({ tab: value }, { replace: true })}
             key={value}
           >
             {t("reporting." + value)}
@@ -194,7 +207,9 @@ export function ReportsPage({ profile }: { profile: Profile }) {
                 metric === "water" ? "ml" : metric === "kcal" ? "kcal" : "g"
               }
               target
-              diaryLinks={group === "daily"}
+              diaryPath={
+                group === "daily" ? (coachingPath ?? "/diary") : undefined
+              }
             />
           )}
         </>
@@ -219,6 +234,7 @@ export function ReportsPage({ profile }: { profile: Profile }) {
               <p>{t("reporting.firstExercise")}</p>
               <ExercisePicker
                 owner={id}
+                queryScope={coaching ? key : undefined}
                 onPick={(value) => {
                   setExercise(value);
                   setMeasure(
@@ -282,7 +298,9 @@ export function ReportsPage({ profile }: { profile: Profile }) {
               </p>
               <Link
                 className="text-link"
-                to={"/workouts/" + record.data.workout_id}
+                to={
+                  (coachingPath ?? "") + "/workouts/" + record.data.workout_id
+                }
               >
                 {t("reporting.bestEvidence")}
               </Link>
@@ -310,7 +328,13 @@ export function ReportsPage({ profile }: { profile: Profile }) {
         </>
       )}
       {valid && tab === "body" && (
-        <BodyPanel profile={profile} from={from} to={to} today={today} />
+        <BodyPanel
+          profile={profile}
+          from={from}
+          to={to}
+          today={today}
+          coaching={coaching}
+        />
       )}
     </div>
   );

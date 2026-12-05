@@ -122,6 +122,7 @@ test("signs in, navigates the member dashboard and loads a dated diary link", as
   await page.goto("./#/diary?date=2026-02-13");
   await expect(page.getByLabel("Diary date")).toHaveValue("2026-02-13");
   await expect(page.getByText("No food logged for this day.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Felt sick" })).toBeVisible();
   expect(
     await page
       .locator("body")
@@ -133,17 +134,19 @@ test("signs in, navigates the member dashboard and loads a dated diary link", as
   expect(result.violations).toEqual([]);
 });
 
-test("creates a named food size and logs it by count or by weight", async ({
+test("logs food by count or weight on a tagged diary date", async ({
   page,
 }) => {
   const foodId = "45000000-0000-4000-8000-000000000002";
   const foodName = "Fixture chocolate bites";
   let savedFood: FoodInput | undefined;
+  const tagsByDay = new Map<string, Set<string>>();
   await page.route("**/rest/v1/**", async (route) => {
     const request = route.request();
     if (request.method() === "OPTIONS") return route.fallback();
     const headers = { "access-control-allow-origin": "*" };
-    switch (new URL(request.url()).pathname) {
+    const url = new URL(request.url());
+    switch (url.pathname) {
       case "/rest/v1/food_categories":
         return route.fulfill({
           headers,
@@ -161,6 +164,29 @@ test("creates a named food size and logs it by count or by weight", async ({
         return route.fulfill({ headers, json: foodId });
       case "/rest/v1/rpc/save_diary_entry":
         return route.fulfill({ headers, json: foodId });
+      case "/rest/v1/diary_day_tags": {
+        if (request.method() === "POST") {
+          const { logged_on, tag } = request.postDataJSON() as {
+            logged_on: string;
+            tag: string;
+          };
+          const tags = tagsByDay.get(logged_on) ?? new Set<string>();
+          tags.add(tag);
+          tagsByDay.set(logged_on, tags);
+          return route.fulfill({ headers, status: 201 });
+        }
+        const day = url.searchParams.get("logged_on")?.slice(3) ?? "";
+        if (request.method() === "DELETE") {
+          tagsByDay
+            .get(day)
+            ?.delete(url.searchParams.get("tag")?.slice(3) ?? "");
+          return route.fulfill({ headers, status: 204 });
+        }
+        return route.fulfill({
+          headers,
+          json: [...(tagsByDay.get(day) ?? [])].map((tag) => ({ tag })),
+        });
+      }
       default:
         return route.fallback();
     }
@@ -183,6 +209,14 @@ test("creates a named food size and logs it by count or by weight", async ({
   });
 
   await page.goto("./#/diary?date=2026-02-13");
+  const sick = page.getByRole("button", { name: "Felt sick" });
+  const workEvent = page.getByRole("button", { name: "Work event" });
+  await sick.click();
+  await expect(sick).toHaveAttribute("aria-pressed", "true");
+  await workEvent.click();
+  await expect(workEvent).toHaveAttribute("aria-pressed", "true");
+  await expect(sick).toHaveAttribute("aria-pressed", "true");
+
   const log = page.getByRole("button", { name: "Log food" });
   const diaryEditorHeading = page.getByRole("heading", {
     name: "Log food",
@@ -221,4 +255,12 @@ test("creates a named food size and logs it by count or by weight", async ({
     unit: "g",
   });
   await expect(diaryEditorHeading).toBeHidden();
+  await page.goto("./#/diary?date=2026-02-14");
+  await expect(sick).toHaveAttribute("aria-pressed", "false");
+  await page.goto("./#/diary?date=2026-02-13");
+  await page.reload();
+  await expect(sick).toHaveAttribute("aria-pressed", "true");
+  await sick.click();
+  await expect(sick).toHaveAttribute("aria-pressed", "false");
+  await expect(workEvent).toHaveAttribute("aria-pressed", "true");
 });

@@ -1014,6 +1014,8 @@ Do not display judgmental warnings when users exceed nutritional targets.
 
 ### Food diary functionality
 
+Members can optionally tag each diary date with Felt sick, Cheat day, Work event or Other. A date can have multiple tags, including dates with no entries yet. Tags are private to the diary owner and food logging, copying and nutrition totals work independently of them.
+
 Allow users to:
 
 - Add individual foods.

@@ -15,6 +15,7 @@ An eligible signed-in user can act as a trainee for their own data. Trainer and 
 | Private meals and program trees | C/R/U/D | — | C/R/U/D within trainee scope, including assignment copies | — | Scoped R through support workflow |
 | Community meals | Publish/unpublish intentionally shared fields | R of published projection, copy into own meals | Same community access plus scoped trainee access | Same community access through personal role | — |
 | Diary entries, water and nutrition targets | C/R/U/D on entries, append target changes | — | C/R/U/D on entries and append target changes for trainee | — | Scoped R through support workflow |
+| Diary day tags | C/R/D for own | — | — | — | — |
 | Shared diary and workout comments | R of comments on own data, applicable own comment actions | — | R of shared comments, C and own comment actions | — | Scoped R only if expressly included |
 | Habits and completions | C/R/U/D | — | R and manage assigned or trainee habits, see completions | C/R/U/D for global suggestions and categories | Scoped R through support workflow |
 | Private exercises and measurement types | C/R/U/D for own definitions | — | R of trainee definitions needed for coaching | — | Scoped R through support workflow |

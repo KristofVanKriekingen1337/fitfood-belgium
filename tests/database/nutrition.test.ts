@@ -77,6 +77,103 @@ afterAll(async () => {
 });
 
 describe("catalog and nutrition history", () => {
+  it("keeps day tags private, unique and independent of logged food", async () => {
+    const day = "2020-02-13";
+    await actor(db, owner);
+    for (const tag of ["sick", "work_event", "sick"]) {
+      await db.query(
+        "insert into public.diary_day_tags (logged_on, tag) values ($1, $2) on conflict (owner_id, logged_on, tag) do nothing",
+        [day, tag],
+      );
+    }
+    await expect(
+      db.query(
+        "insert into public.diary_day_tags (logged_on, tag) values ($1, 'unknown')",
+        [day],
+      ),
+    ).rejects.toMatchObject({ code: "23514" });
+
+    const entry = await saveEntry({
+      logged_on: day,
+      origin: "custom",
+      title: "Test tagged lunch",
+      values_per_unit: { ...blank, kcal: 200 },
+    });
+    await actor(db, neighbor);
+    expect(
+      (
+        await db.query(
+          "select tag from public.diary_day_tags where logged_on = $1",
+          [day],
+        )
+      ).rows,
+    ).toEqual([]);
+    await expect(
+      db.query(
+        "insert into public.diary_day_tags (owner_id, logged_on, tag) values ($1, $2, 'other')",
+        [owner, day],
+      ),
+    ).rejects.toMatchObject({ code: "42501" });
+    await db.query(
+      "delete from public.diary_day_tags where owner_id = $1 and logged_on = $2",
+      [owner, day],
+    );
+    const neighborExport = await db.query<{ tags: unknown[] }>(
+      "select public.export_my_data()->'diary_day_tags' as tags",
+    );
+    expect(neighborExport.rows[0]?.tags).toEqual([]);
+
+    await actor(db);
+    await expect(
+      db.query("select tag from public.diary_day_tags"),
+    ).rejects.toMatchObject({ code: "42501" });
+    await actor(db, owner);
+    const tags = () =>
+      db.query(
+        "select tag from public.diary_day_tags where logged_on = $1 order by tag",
+        [day],
+      );
+    expect((await tags()).rows).toEqual([
+      { tag: "sick" },
+      { tag: "work_event" },
+    ]);
+    const ownExport = await db.query<{ tags: unknown[] }>(
+      "select public.export_my_data()->'diary_day_tags' as tags",
+    );
+    expect(ownExport.rows[0]?.tags).toHaveLength(2);
+    await db.query(
+      "delete from public.diary_day_tags where logged_on = $1 and tag = 'sick'",
+      [day],
+    );
+    expect((await tags()).rows).toEqual([{ tag: "work_event" }]);
+    expect(
+      (
+        await db.query("select id from public.diary_entries where id = $1", [
+          entry,
+        ])
+      ).rows,
+    ).toEqual([{ id: entry }]);
+
+    await db.exec("reset role");
+    await db.query(
+      "update private.account_controls set status = 'suspended' where user_id = $1",
+      [owner],
+    );
+    await actor(db, owner);
+    expect((await tags()).rows).toEqual([]);
+    await expect(
+      db.query(
+        "insert into public.diary_day_tags (logged_on, tag) values ($1, 'other')",
+        [day],
+      ),
+    ).rejects.toMatchObject({ code: "42501" });
+    await db.exec("reset role");
+    await db.query(
+      "update private.account_controls set status = 'active' where user_id = $1",
+      [owner],
+    );
+  });
+
   it("searches by barcode and prevents other catalog users from rewriting the creator's food", async () => {
     await actor(db, owner);
     const food = await createFood();

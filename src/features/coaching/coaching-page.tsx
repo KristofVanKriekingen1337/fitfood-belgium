@@ -44,8 +44,22 @@ export function CoachingPage({
       }
       await client.invalidateQueries({ queryKey: key });
     },
+    onError: () => client.invalidateQueries({ queryKey: key }),
   });
   const query = view === "connections" ? relatives : trainers;
+
+  function cancelRequest(relation: string) {
+    return (
+      <Button
+        variant="outline"
+        disabled={mutation.isPending}
+        onClick={() => mutation.mutate({ id: relation, status: "cancelled" })}
+      >
+        {t("coaching.cancelRequest")}
+      </Button>
+    );
+  }
+
   return (
     <div className="page-stack">
       <header className="page-heading">
@@ -97,6 +111,11 @@ export function CoachingPage({
         </div>
       )}
       {mutation.isError && <Notice tone="error">{t("common.error")}</Notice>}
+      {mutation.isSuccess &&
+        "status" in mutation.variables &&
+        mutation.variables.status === "cancelled" && (
+          <Notice>{t("coaching.requestCancelled")}</Notice>
+        )}
       {query.isSuccess && query.data.length === 0 && (
         <p className="muted">
           {t(
@@ -124,15 +143,20 @@ export function CoachingPage({
                     <p className="muted">@{row.username}</p>
                   </div>
                 </div>
-                <Button
-                  variant="outline"
-                  disabled={mutation.isPending || Boolean(current)}
-                  onClick={() => mutation.mutate({ request: row.user_id })}
-                >
-                  {t(
-                    current ? "coaching." + current.status : "coaching.request",
-                  )}
-                </Button>
+                {current?.status === "pending" ? (
+                  <div className="actions">
+                    <span className="muted">{t("coaching.pending")}</span>
+                    {cancelRequest(current.id)}
+                  </div>
+                ) : (
+                  <Button
+                    variant="outline"
+                    disabled={mutation.isPending || Boolean(current)}
+                    onClick={() => mutation.mutate({ request: row.user_id })}
+                  >
+                    {t(current ? "coaching.accepted" : "coaching.request")}
+                  </Button>
+                )}
               </div>
               <p>{row.biography}</p>
               <p className="muted">{row.specialties}</p>
@@ -206,7 +230,11 @@ export function CoachingPage({
                     {t("coaching.view")}
                   </Link>
                 )}
-                {["pending", "accepted"].includes(row.status) &&
+                {row.status === "pending" &&
+                  !myTrainee &&
+                  cancelRequest(row.id)}
+                {(row.status === "accepted" ||
+                  (row.status === "pending" && myTrainee)) &&
                   (disconnect === row.id ? (
                     <>
                       <span>{t("coaching.disconnectConfirm")}</span>

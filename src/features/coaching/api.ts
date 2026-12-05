@@ -17,7 +17,7 @@ export type Relationship = {
   id: string;
   trainer_id: string;
   trainee_id: string;
-  status: "pending" | "accepted" | "rejected" | "disconnected";
+  status: "pending" | "accepted" | "rejected" | "disconnected" | "cancelled";
   username: string;
   display_name: string;
   avatar: AvatarName;
@@ -41,6 +41,7 @@ export type Notification = {
     | "accepted"
     | "rejected"
     | "disconnected"
+    | "cancelled"
     | "trainer_approved"
     | "trainer_rejected"
     | "trainer_revoked"

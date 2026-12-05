@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test as base } from "@playwright/test";
+import type { Relationship } from "../src/features/coaching/api";
 import type { GoalSummary } from "../src/features/engagement/api";
 import type { FoodInput } from "../src/features/food/model";
 import type { DiaryDraft } from "../src/features/nutrition/model";
@@ -193,6 +194,90 @@ test.describe("trainer application reviews", () => {
       ).toBeVisible();
     }
   });
+});
+
+test("cancels outgoing coaching requests from Connections and Find trainers", async ({
+  page,
+}) => {
+  const trainer = "45000000-0000-4000-8000-000000000051";
+  const relations: Relationship[] = [];
+  const cancelled: string[] = [];
+  const displayName = "Coach Rowan";
+  const username = "coach_rowan";
+  await page.route("**/rest/v1/rpc/**", async (route) => {
+    const request = route.request();
+    if (request.method() === "OPTIONS") return route.fallback();
+    const headers = { "access-control-allow-origin": "*" };
+    const reply = (json: unknown) => route.fulfill({ json, headers });
+    switch (new URL(request.url()).pathname) {
+      case "/rest/v1/rpc/trainer_directory":
+        return reply([
+          {
+            user_id: trainer,
+            username,
+            display_name: displayName,
+            avatar: "bolt",
+            biography: "Training coach",
+            specialties: "Strength",
+            website_url: null,
+          },
+        ]);
+      case "/rest/v1/rpc/coaching_connections":
+        return reply(relations);
+      case "/rest/v1/rpc/request_coaching": {
+        expect(request.postDataJSON()).toEqual({ p_trainer: trainer });
+        const id = "45000000-0000-4000-8000-00000000006" + relations.length;
+        relations.unshift({
+          id,
+          trainer_id: trainer,
+          trainee_id: member,
+          status: "pending",
+          username,
+          display_name: displayName,
+          avatar: "bolt",
+          updated_at: "2026-02-13T00:00:00Z",
+        });
+        return reply(id);
+      }
+      case "/rest/v1/rpc/change_coaching": {
+        const payload = request.postDataJSON();
+        const pending = relations.find((row) => row.status === "pending");
+        expect(payload).toEqual({
+          p_relation: pending?.id,
+          p_status: "cancelled",
+        });
+        pending!.status = "cancelled";
+        cancelled.push(payload.p_relation);
+        return route.fulfill({ status: 204, headers });
+      }
+      default:
+        return route.fallback();
+    }
+  });
+
+  await page.goto("./#/coaching");
+  const find = page.getByRole("button", { name: "Find trainers" });
+  const request = page.getByRole("button", { name: "Request coaching" });
+  const cancel = page.getByRole("button", { name: "Cancel request" });
+  const success = page
+    .getByRole("status")
+    .filter({ hasText: "Coaching request cancelled." });
+  await find.click();
+  await request.click();
+  await expect(cancel).toBeVisible();
+  await page.getByRole("button", { name: "Connections", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Disconnect" })).toHaveCount(0);
+  await cancel.focus();
+  await page.keyboard.press("Enter");
+  await expect(success).toBeVisible();
+  await expect(page.getByRole("article")).toContainText("Cancelled");
+  await expect(cancel).toHaveCount(0);
+  await find.click();
+  await request.click();
+  await cancel.click();
+  await expect(request).toBeEnabled();
+  await expect(success).toBeVisible();
+  expect(new Set(cancelled).size).toBe(2);
 });
 
 test("creates and edits goals using only a title, description and deadline", async ({

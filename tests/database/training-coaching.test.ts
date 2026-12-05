@@ -182,6 +182,88 @@ it("revokes a disconnected trainer instantly and protects single-author notes wi
   expect((await db.query(read, [member])).rows).toEqual([{ millilitres: 500 }]);
 });
 
+it("lets only the requester cancel a pending request and sends new requests under a new ID", async () => {
+  const request = "select public.request_coaching($1) as id";
+  const change = "select public.change_coaching($1, $2)";
+  const notification =
+    "select event, owner_id from public.notifications where related_id = $1";
+  await actor(db, secondMember);
+  const original = (await db.query<{ id: string }>(request, [firstTrainer]))
+    .rows[0]!.id;
+
+  await actor(db, firstTrainer);
+  expect((await db.query(notification, [original])).rows).toEqual([
+    { event: "requested", owner_id: firstTrainer },
+  ]);
+  await expect(db.query(change, [original, "cancelled"])).rejects.toMatchObject(
+    {
+      code: "42501",
+    },
+  );
+  await actor(db, member);
+  await expect(db.query(change, [original, "cancelled"])).rejects.toMatchObject(
+    {
+      code: "42501",
+    },
+  );
+
+  await actor(db, secondMember);
+  await db.query(change, [original, "cancelled"]);
+  await db.query(change, [original, "cancelled"]);
+  expect(
+    (
+      await db.query(
+        "select status from public.coaching_connections() where id = $1",
+        [original],
+      )
+    ).rows,
+  ).toEqual([{ status: "cancelled" }]);
+  expect((await db.query(notification, [original])).rows).toEqual([]);
+  await actor(db, firstTrainer);
+  expect((await db.query(notification, [original])).rows).toEqual([
+    { event: "cancelled", owner_id: firstTrainer },
+  ]);
+  await expect(db.query(change, [original, "accepted"])).rejects.toMatchObject({
+    code: "42501",
+  });
+  expect(
+    (await db.query("select * from public.coaching_profile($1)", [original]))
+      .rows,
+  ).toEqual([]);
+
+  await actor(db, secondMember);
+  const replacement = (await db.query<{ id: string }>(request, [firstTrainer]))
+    .rows[0]!.id;
+  expect(replacement).not.toBe(original);
+  await actor(db, firstTrainer);
+  await db.query(change, [replacement, "accepted"]);
+  await actor(db, secondMember);
+  await expect(
+    db.query(change, [replacement, "cancelled"]),
+  ).rejects.toMatchObject({
+    code: "42501",
+  });
+  await db.exec("reset role");
+  expect(
+    (
+      await db.query(
+        "select actor_id, previous_status, status from private.trainer_relationship_history where relationship_id = $1 and status = 'cancelled'",
+        [original],
+      )
+    ).rows,
+  ).toEqual([
+    { actor_id: secondMember, previous_status: "pending", status: "cancelled" },
+  ]);
+  expect(
+    (
+      await db.query(
+        "select actor_id, subject_id from private.audit_logs where resource_id = $1 and action = 'coaching_cancelled'",
+        [original],
+      )
+    ).rows,
+  ).toEqual([{ actor_id: secondMember, subject_id: secondMember }]);
+});
+
 it("computes consecutive local checklist dates and cascades deleted completions", async () => {
   await actor(db, member);
   const {

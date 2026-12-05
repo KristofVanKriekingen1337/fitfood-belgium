@@ -565,7 +565,10 @@ Relationship statuses:
 - Pending.
 - Accepted.
 - Rejected.
+- Cancelled.
 - Disconnected.
+
+The trainee can cancel their outgoing request while it is pending and send a new request later.
 
 Either participant can disconnect.
 

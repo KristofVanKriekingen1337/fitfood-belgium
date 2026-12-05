@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { Avatar, Button, Field, Notice, Spinner } from "@/shared/ui";
 import { changeCoaching, connections, directory, requestCoaching } from "./api";
 import type { Relationship } from "./api";
@@ -9,6 +9,19 @@ import type { Relationship } from "./api";
 type Action =
   | { request: string }
   | { id: string; status: Exclude<Relationship["status"], "pending"> };
+
+function normalizeSearch(value: string) {
+  return value
+    .trim()
+    .replace(/^@/, "")
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase();
+}
+
+function isArchived(row: Relationship, actor: string) {
+  return row.trainer_id === actor && row.status === "cancelled";
+}
 
 export function CoachingPage({
   id,
@@ -19,13 +32,32 @@ export function CoachingPage({
 }) {
   const { t } = useTranslation();
   const client = useQueryClient();
-  const [view, setView] = useState<"directory" | "connections">("connections");
+  const [params, setParams] = useSearchParams();
+  const [connectionSearch, setConnectionSearch] = useState("");
   const [search, setSearch] = useState("");
   const [text, setText] = useState("");
   const [offset, setOffset] = useState(0);
   const [disconnect, setDisconnect] = useState("");
   const key = ["connections", id];
   const relatives = useQuery({ queryKey: key, queryFn: connections });
+  const archived = relatives.data?.filter((row) => isArchived(row, id)) ?? [];
+  const canViewArchive = trainer || archived.length > 0;
+  const requested = params.get("view");
+  const view =
+    requested === "directory" || (requested === "archived" && canViewArchive)
+      ? requested
+      : "connections";
+  const term = trainer ? normalizeSearch(connectionSearch) : "";
+  const visibleConnections =
+    view === "archived"
+      ? archived
+      : (relatives.data?.filter(
+          (row) =>
+            !isArchived(row, id) &&
+            (!term ||
+              normalizeSearch(row.display_name).includes(term) ||
+              normalizeSearch(row.username).includes(term)),
+        ) ?? []);
   const trainers = useQuery({
     queryKey: ["trainers", id, search, offset],
     queryFn: () => directory(search, offset),
@@ -46,7 +78,15 @@ export function CoachingPage({
     },
     onError: () => client.invalidateQueries({ queryKey: key }),
   });
-  const query = view === "connections" ? relatives : trainers;
+  const query = view === "directory" ? trainers : relatives;
+  const emptyLabel =
+    view === "directory"
+      ? "coaching.noTrainers"
+      : view === "archived"
+        ? "coaching.noArchived"
+        : term
+          ? "coaching.noMatchingConnections"
+          : "coaching.noConnections";
 
   function cancelRequest(relation: string) {
     return (
@@ -70,18 +110,39 @@ export function CoachingPage({
         <Button
           variant="outline"
           aria-pressed={view === "connections"}
-          onClick={() => setView("connections")}
+          onClick={() => setParams({}, { replace: true })}
         >
           {t("coaching.connections")}
         </Button>
         <Button
           variant="outline"
           aria-pressed={view === "directory"}
-          onClick={() => setView("directory")}
+          onClick={() => setParams({ view: "directory" }, { replace: true })}
         >
           {t("coaching.directory")}
         </Button>
+        {canViewArchive && (
+          <Button
+            variant="outline"
+            aria-pressed={view === "archived"}
+            onClick={() => setParams({ view: "archived" }, { replace: true })}
+          >
+            {t("coaching.archived")}
+          </Button>
+        )}
       </div>
+      {view === "connections" && trainer && (
+        <div className="search-bar">
+          <Field
+            type="search"
+            label={t("coaching.searchConnections")}
+            value={connectionSearch}
+            autoComplete="off"
+            maxLength={100}
+            onChange={(event) => setConnectionSearch(event.target.value)}
+          />
+        </div>
+      )}
       {view === "directory" && (
         <form
           className="search-bar"
@@ -116,15 +177,14 @@ export function CoachingPage({
         mutation.variables.status === "cancelled" && (
           <Notice>{t("coaching.requestCancelled")}</Notice>
         )}
-      {query.isSuccess && query.data.length === 0 && (
-        <p className="muted">
-          {t(
-            view === "connections"
-              ? "coaching.noConnections"
-              : "coaching.noTrainers",
-          )}
-        </p>
-      )}
+      {query.isSuccess &&
+        (view === "directory"
+          ? query.data.length === 0
+          : visibleConnections.length === 0) && (
+          <p className="muted" role="status">
+            {t(emptyLabel)}
+          </p>
+        )}
       {view === "directory" &&
         trainers.data?.map((row) => {
           const current = relatives.data?.find(
@@ -184,8 +244,8 @@ export function CoachingPage({
             </Button>
           </div>
         )}
-      {view === "connections" &&
-        relatives.data?.map((row) => {
+      {view !== "directory" &&
+        visibleConnections.map((row) => {
           const myTrainee = row.trainer_id === id;
           return (
             <article className="panel heading-actions" key={row.id}>

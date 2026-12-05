@@ -22,6 +22,7 @@ const eventLabels: Record<Notification["event"], string> = {
 };
 
 function destination(event: Notification["event"]) {
+  if (event === "cancelled") return "/coaching?view=archived";
   if (event === "trainer_applied") return "/administration";
   if (event === "program_assigned") return "/programs";
   if (event === "trainer_diary_changed" || event === "trainer_targets_changed")

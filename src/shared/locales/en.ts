@@ -28,6 +28,7 @@ export default {
     rejected: "Coaching request declined",
     disconnected: "Coaching connection ended",
     targetsChanged: "Nutrition targets updated",
+    measurementAdded: "Trainer added a body measurement",
     suspended: "Account suspended",
     banned: "Account banned",
     reactivated: "Account reactivated",

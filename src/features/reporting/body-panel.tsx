@@ -6,12 +6,18 @@ import { asDecimal } from "@/features/food/model";
 import { unitFor } from "@/features/training/model";
 import { Button, Field, Notice, Select, Spinner } from "@/shared/ui";
 import {
+  addCoachingMeasurement,
   bodyMeasurements,
   bodyMetrics,
   removeMeasurement,
   saveMeasurement,
 } from "./api";
-import type { BodyMeasurement, BodyMetric } from "./api";
+import type {
+  BodyMeasurement,
+  BodyMetric,
+  CoachingReport,
+  MeasurementDraft,
+} from "./api";
 import { ReportChart } from "./report-chart";
 
 export function BodyPanel({
@@ -19,11 +25,13 @@ export function BodyPanel({
   from,
   to,
   today,
+  coaching,
 }: {
   profile: Profile;
   from: string;
   to: string;
   today: string;
+  coaching?: CoachingReport;
 }) {
   const { t, i18n } = useTranslation();
   const client = useQueryClient();
@@ -32,7 +40,9 @@ export function BodyPanel({
   const [deleting, setDeleting] = useState("");
   const [invalid, setInvalid] = useState(false);
   const id = profile.user_id;
-  const key = ["body", id];
+  const key = coaching
+    ? ["coaching-data", coaching.actor, coaching.relation, "body", id]
+    : ["body", id];
   const query = useQuery({
     queryKey: [...key, from, to, metric],
     queryFn: () => bodyMeasurements(id, from, to, metric),
@@ -57,17 +67,25 @@ export function BodyPanel({
       change:
         | { remove: string }
         | {
-            data: Pick<BodyMeasurement, "measured_on" | "metric" | "quantity">;
+            data: MeasurementDraft;
             id?: string;
           },
     ) =>
       "remove" in change
         ? removeMeasurement(change.remove)
-        : saveMeasurement(change.data, change.id),
+        : coaching
+          ? addCoachingMeasurement(coaching.relation, change.data)
+          : saveMeasurement(change.data, change.id),
     onSuccess: async () => {
       setEditing(undefined);
       setDeleting("");
       await client.invalidateQueries({ queryKey: key });
+    },
+    onError: () => {
+      if (coaching)
+        return client.invalidateQueries({
+          queryKey: ["coaching-member", coaching.actor, coaching.relation],
+        });
     },
   });
   const rows = [
@@ -89,7 +107,9 @@ export function BodyPanel({
         <Select
           label={t("reporting.metric")}
           value={metric}
+          disabled={mutation.isPending}
           onChange={(event) => {
+            mutation.reset();
             setEditing(undefined);
             setMetric(event.target.value as BodyMetric);
           }}
@@ -101,7 +121,9 @@ export function BodyPanel({
           ))}
         </Select>
         <Button
+          disabled={mutation.isPending}
           onClick={() => {
+            mutation.reset();
             setInvalid(false);
             setEditing("new");
           }}
@@ -109,6 +131,9 @@ export function BodyPanel({
           {t("reporting.addMeasurement")}
         </Button>
       </div>
+      {coaching && mutation.isSuccess && (
+        <Notice>{t("reporting.measurementSaved")}</Notice>
+      )}
       {editing && (
         <form
           className="panel form-panel form-stack"
@@ -120,7 +145,9 @@ export function BodyPanel({
             const day = String(data.get("date") ?? "");
             if (
               !day ||
-              !value ||
+              day > today ||
+              value === null ||
+              value <= 0 ||
               value / multiplier > (metric === "body_fat" ? 100 : 1500)
             ) {
               setInvalid(true);
@@ -138,7 +165,9 @@ export function BodyPanel({
             name="date"
             type="date"
             label={t("reporting.date")}
-            defaultValue={selected?.measured_on ?? today}
+            defaultValue={
+              selected?.measured_on ?? (coaching && to < today ? to : today)
+            }
             max={today}
             required
           />
@@ -187,36 +216,37 @@ export function BodyPanel({
               {date.format(new Date(row.measured_on + "T12:00:00Z"))}
             </p>
           </div>
-          {deleting === row.id ? (
-            <div className="actions">
-              <span>{t("reporting.removeMeasurement")}</span>
-              <Button
-                variant="outline"
-                onClick={() => mutation.mutate({ remove: row.id })}
-                disabled={mutation.isPending}
-              >
-                {t("common.delete")}
-              </Button>
-              <Button variant="ghost" onClick={() => setDeleting("")}>
-                {t("common.cancel")}
-              </Button>
-            </div>
-          ) : (
-            <div className="actions">
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setInvalid(false);
-                  setEditing(row);
-                }}
-              >
-                {t("common.edit")}
-              </Button>
-              <Button variant="ghost" onClick={() => setDeleting(row.id)}>
-                {t("common.delete")}
-              </Button>
-            </div>
-          )}
+          {!coaching &&
+            (deleting === row.id ? (
+              <div className="actions">
+                <span>{t("reporting.removeMeasurement")}</span>
+                <Button
+                  variant="outline"
+                  onClick={() => mutation.mutate({ remove: row.id })}
+                  disabled={mutation.isPending}
+                >
+                  {t("common.delete")}
+                </Button>
+                <Button variant="ghost" onClick={() => setDeleting("")}>
+                  {t("common.cancel")}
+                </Button>
+              </div>
+            ) : (
+              <div className="actions">
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setInvalid(false);
+                    setEditing(row);
+                  }}
+                >
+                  {t("common.edit")}
+                </Button>
+                <Button variant="ghost" onClick={() => setDeleting(row.id)}>
+                  {t("common.delete")}
+                </Button>
+              </div>
+            ))}
         </article>
       ))}
     </div>

@@ -40,6 +40,7 @@ export const reportingEn = {
   bestEvidence: "View workout",
   firstExercise: "Choose an exercise to view matched completed sets.",
   addMeasurement: "Log body measurement",
+  measurementSaved: "Body measurement saved.",
   value: "Value",
   removeMeasurement: "Delete this measurement?",
   measurements: {
@@ -104,6 +105,7 @@ export const reportingNl: typeof reportingEn = {
   bestEvidence: "Training bekijken",
   firstExercise: "Kies een oefening om de voltooide sets te bekijken.",
   addMeasurement: "Lichaamsmeting loggen",
+  measurementSaved: "Lichaamsmeting opgeslagen.",
   value: "Waarde",
   removeMeasurement: "Deze meting verwijderen?",
   measurements: {

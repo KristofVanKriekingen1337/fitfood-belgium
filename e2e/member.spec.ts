@@ -4,13 +4,15 @@ import type { Relationship } from "../src/features/coaching/api";
 import type { GoalSummary } from "../src/features/engagement/api";
 import type { FoodInput } from "../src/features/food/model";
 import type { DiaryDraft } from "../src/features/nutrition/model";
+import type { BodyMeasurement } from "../src/features/reporting/api";
 
 const member = "45000000-0000-4000-8000-000000000001";
-const test = base.extend<{ admin: boolean }>({
+const test = base.extend<{ admin: boolean; trainer: boolean }>({
   admin: [false, { option: true }],
+  trainer: [false, { option: true }],
 });
 
-test.beforeEach(async ({ page, admin }) => {
+test.beforeEach(async ({ page, admin, trainer }) => {
   const enc = (value: object) =>
     Buffer.from(JSON.stringify(value)).toString("base64url");
   const user = {
@@ -68,7 +70,7 @@ test.beforeEach(async ({ page, admin }) => {
     if (url.pathname === "/rest/v1/rpc/get_account") {
       await route.fulfill({
         headers,
-        json: [{ status: "active", trainer: false, admin }],
+        json: [{ status: "active", trainer, admin }],
       });
       return;
     }
@@ -193,6 +195,200 @@ test.describe("trainer application reviews", () => {
         application.getByRole("button", { name: "Approve" }),
       ).toBeVisible();
     }
+  });
+});
+
+test.describe("coached trainee progress", () => {
+  test.use({ trainer: true });
+
+  test("opens trainee reports, records a measurement and rechecks access on return", async ({
+    page,
+  }) => {
+    const trainee = "45000000-0000-4000-8000-000000000075";
+    const relation = "45000000-0000-4000-8000-000000000076";
+    const workout = "45000000-0000-4000-8000-000000000077";
+    const exercise = "45000000-0000-4000-8000-000000000078";
+    const savedId = "45000000-0000-4000-8000-000000000079";
+    const day = "2026-02-13";
+    const measurements: BodyMeasurement[] = [
+      {
+        id: workout,
+        owner_id: trainee,
+        measured_on: day,
+        metric: "bodyweight",
+        quantity: 85,
+        created_at: day + "T12:00:00Z",
+      },
+    ];
+    let active = true;
+    let bodyReads = 0;
+    await page.route("**/rest/v1/**", async (route) => {
+      const request = route.request();
+      if (request.method() === "OPTIONS" || request.method() === "HEAD")
+        return route.fallback();
+      const url = new URL(request.url());
+      const reply = (json: unknown) =>
+        route.fulfill({
+          headers: { "access-control-allow-origin": "*" },
+          json,
+        });
+      switch (url.pathname) {
+        case "/rest/v1/rpc/coaching_connections":
+          return reply([
+            {
+              id: relation,
+              trainer_id: member,
+              trainee_id: trainee,
+              status: "accepted",
+              username: "test_trainee",
+              display_name: "Test Trainee",
+              avatar: "bolt",
+            },
+          ]);
+        case "/rest/v1/rpc/coaching_profile":
+          expect(request.postDataJSON()).toEqual({ p_relation: relation });
+          return reply(
+            active
+              ? [
+                  {
+                    user_id: trainee,
+                    username: "test_trainee",
+                    display_name: "Test Trainee",
+                    avatar: "bolt",
+                    language: "en",
+                    timezone: "Europe/Brussels",
+                    units: "metric",
+                  },
+                ]
+              : [],
+          );
+        case "/rest/v1/rpc/nutrition_daily":
+          expect(request.postDataJSON().p_subject).toBe(trainee);
+          return reply([{ day, actual: 1800, target: 2000, partial: false }]);
+        case "/rest/v1/exercises":
+          expect(url.searchParams.get("or")).toContain(
+            "owner_id.eq." + trainee,
+          );
+          return reply([
+            { id: exercise, name_en: "Pull-up", fields: ["reps"] },
+          ]);
+        case "/rest/v1/rpc/training_daily":
+          expect(request.postDataJSON()).toMatchObject({
+            p_subject: trainee,
+            p_exercise: exercise,
+            p_metric: "reps",
+          });
+          return reply([
+            { day, actual: 10, target: 12, best_set: 10, completed_sets: 1 },
+          ]);
+        case "/rest/v1/rpc/personal_best":
+          expect(request.postDataJSON().p_subject).toBe(trainee);
+          return reply([
+            {
+              day,
+              workout_id: workout,
+              value: 10,
+              exercise_index: 1,
+              set_index: 1,
+            },
+          ]);
+        case "/rest/v1/body_measurements":
+          expect(url.searchParams.get("owner_id")).toBe("eq." + trainee);
+          bodyReads++;
+          return reply(measurements);
+        case "/rest/v1/rpc/add_coaching_measurement": {
+          const input = request.postDataJSON();
+          expect(input).toMatchObject({
+            p_relation: relation,
+            p_metric: "bodyweight",
+            p_quantity: 84.5,
+          });
+          measurements.push({
+            id: savedId,
+            owner_id: trainee,
+            measured_on: input.p_measured_on,
+            metric: "bodyweight",
+            quantity: 84.5,
+            created_at: input.p_measured_on + "T12:00:00Z",
+          });
+          return reply(savedId);
+        }
+        default:
+          return route.fallback();
+      }
+    });
+
+    await page.goto("./#/coaching");
+    await page.getByRole("link", { name: "View trainee" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Test Trainee" }),
+    ).toBeVisible();
+    await page
+      .locator("main")
+      .getByRole("link", { name: "Progress", exact: true })
+      .click();
+    await expect(page.getByText("Viewing Test Trainee’s data")).toBeVisible();
+    const table = page
+      .locator("summary")
+      .filter({ hasText: "View data table" });
+    await table.click();
+    await expect(
+      page.getByRole("table").getByRole("cell", { name: "1,800" }),
+    ).toBeVisible();
+    await page.getByRole("table").getByRole("link").click();
+    await expect(page).toHaveURL(
+      new RegExp("/coaching/" + relation + "\\?date=" + day + "$"),
+    );
+    await expect(page.getByLabel("Diary date")).toHaveValue(day);
+    await page
+      .locator("main")
+      .getByRole("link", { name: "Progress", exact: true })
+      .click();
+
+    await page.getByRole("button", { name: "Training", exact: true }).click();
+    await page.getByRole("button", { name: "Pull-up", exact: true }).click();
+    await expect(
+      page.getByRole("link", { name: "View workout" }),
+    ).toHaveAttribute(
+      "href",
+      "#/coaching/" + relation + "/workouts/" + workout,
+    );
+    await table.click();
+    await expect(
+      page.getByRole("table").getByRole("cell", { name: "10", exact: true }),
+    ).toBeVisible();
+
+    await page.getByRole("button", { name: "Body measurements" }).click();
+    await expect(page.getByRole("heading", { name: "85 kg" })).toBeVisible();
+    await page.getByRole("button", { name: "Log body measurement" }).click();
+    await page.getByLabel("Value (kg)").fill("84.5");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Body measurement saved." }),
+    ).toBeVisible();
+    await expect(page.locator(".report-plot .recharts-line")).toBeVisible();
+    await table.click();
+    await expect(
+      page.getByRole("table").getByRole("cell", { name: "84.5" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Delete", exact: true }),
+    ).toHaveCount(0);
+
+    await page.goto("./#/coaching");
+    await expect(
+      page.getByRole("link", { name: "View trainee" }),
+    ).toBeVisible();
+    active = false;
+    const previousReads = bodyReads;
+    await page.goto("./#/coaching/" + relation + "/progress?tab=body");
+    await expect(
+      page.getByText("This coaching relationship is unavailable."),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Log body measurement" }),
+    ).toHaveCount(0);
+    expect(bodyReads).toBe(previousReads);
   });
 });
 

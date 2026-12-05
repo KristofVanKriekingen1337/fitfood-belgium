@@ -29,6 +29,7 @@ const nl: typeof en = {
     rejected: "Coachingverzoek afgewezen",
     disconnected: "Coachingconnectie beëindigd",
     targetsChanged: "Voedingsdoelen bijgewerkt",
+    measurementAdded: "Trainer heeft een lichaamsmeting toegevoegd",
     suspended: "Account geschorst",
     banned: "Account verbannen",
     reactivated: "Account hersteld",

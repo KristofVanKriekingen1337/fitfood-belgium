@@ -9,9 +9,11 @@ import type { Exercise } from "./model";
 export function ExercisePicker({
   owner,
   onPick,
+  queryScope = [],
 }: {
   owner: string;
   onPick: (exercise: Exercise) => void;
+  queryScope?: string[];
 }) {
   const { t, i18n } = useTranslation();
   const [text, setText] = useState("");
@@ -25,7 +27,7 @@ export function ExercisePicker({
     return () => window.clearTimeout(timer);
   }, [text]);
   const query = useQuery({
-    queryKey: ["exercises", owner, term, offset],
+    queryKey: [...queryScope, "exercises", owner, term, offset],
     queryFn: () => listExercises(owner, term, offset),
   });
   return (

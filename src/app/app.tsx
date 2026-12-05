@@ -87,6 +87,11 @@ const TraineeWorkoutPage = lazy(() =>
     default: module.TraineeWorkoutPage,
   })),
 );
+const TraineeReportsPage = lazy(() =>
+  import("@/features/coaching/trainee-reports-page").then((module) => ({
+    default: module.TraineeReportsPage,
+  })),
+);
 const NotificationsPage = lazy(() =>
   import("@/features/coaching/notifications-page").then((module) => ({
     default: module.NotificationsPage,
@@ -236,6 +241,12 @@ function SignedIn({ id, onLogout }: { id: string; onLogout: () => void }) {
             <Route
               path="coaching/:relation/workouts/:id"
               element={<TraineeWorkoutPage actor={id} />}
+            />
+          )}
+          {account.data.trainer && (
+            <Route
+              path="coaching/:relation/progress"
+              element={<TraineeReportsPage actor={id} />}
             />
           )}
           <Route path="notifications" element={<NotificationsPage id={id} />} />

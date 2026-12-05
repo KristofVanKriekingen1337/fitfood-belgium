@@ -121,6 +121,10 @@ const nl: typeof en = {
   account: {
     title: "Profiel",
     subtitle: "Beheer je identiteit en weergavevoorkeuren.",
+    menuVisibility: "Zichtbaarheid van menu-items",
+    menuVisibilityHelp: "Kies welke functies je in je menu wilt tonen.",
+    menuVisibilitySaved: "Menuvoorkeuren opgeslagen.",
+    saveMenuVisibility: "Menuvoorkeuren opslaan",
     onboard: "Stel je profiel in.",
     onboardText: "Kies hoe je zichtbaar bent in FitFood Belgium.",
     continue: "Naar het dashboard",

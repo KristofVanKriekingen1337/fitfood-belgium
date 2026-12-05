@@ -119,6 +119,10 @@ export default {
   account: {
     title: "Profile",
     subtitle: "Manage your identity and display preferences.",
+    menuVisibility: "Menu visibility",
+    menuVisibilityHelp: "Select the features you want to show in your menu.",
+    menuVisibilitySaved: "Menu preferences saved.",
+    saveMenuVisibility: "Save menu preferences",
     onboard: "Set up your profile.",
     onboardText: "Choose how you appear in FitFood Belgium.",
     continue: "Continue to dashboard",

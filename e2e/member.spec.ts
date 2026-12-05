@@ -85,6 +85,7 @@ test.beforeEach(async ({ page, admin, trainer }) => {
           language: "en",
           timezone: "Europe/Brussels",
           units: "metric",
+          hidden_menu_items: [],
         },
       });
       return;
@@ -140,6 +141,81 @@ test("signs in, navigates the member dashboard and loads a dated diary link", as
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
     .analyze();
   expect(result.violations).toEqual([]);
+});
+
+test("saves and restores optional menu links from Profile", async ({
+  page,
+}) => {
+  let hidden: string[] = [];
+  await page.route("**/rest/v1/profiles?**", async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    await route.fulfill({
+      headers: { "access-control-allow-origin": "*" },
+      json: {
+        user_id: member,
+        username: "fixture_member",
+        display_name: "Test Athlete",
+        avatar: "bolt",
+        language: "en",
+        timezone: "Europe/Brussels",
+        units: "metric",
+        hidden_menu_items: hidden,
+      },
+    });
+  });
+  await page.route("**/rest/v1/rpc/save_hidden_menu_items", async (route) => {
+    if (route.request().method() === "OPTIONS") return route.fallback();
+    hidden = route.request().postDataJSON().p_hidden;
+    await route.fulfill({
+      status: 204,
+      headers: { "access-control-allow-origin": "*" },
+    });
+  });
+
+  await page.goto("./#/profile");
+  const form = page.getByRole("form", { name: "Menu visibility", exact: true });
+  const links = page.locator("#app-navigation nav");
+  await expect(form.getByRole("checkbox", { checked: true })).toHaveCount(11);
+  const diary = form.getByRole("checkbox", { name: "Food diary", exact: true });
+  const progress = form.getByRole("checkbox", {
+    name: "Progress",
+    exact: true,
+  });
+  const coaching = form.getByRole("checkbox", {
+    name: "Coaching",
+    exact: true,
+  });
+  const save = form.getByRole("button", { name: "Save menu preferences" });
+  await diary.focus();
+  await page.keyboard.press("Space");
+  await progress.uncheck();
+  await coaching.uncheck();
+  await save.click();
+  await expect(form.getByRole("status")).toHaveText("Menu preferences saved.");
+  expect(hidden).toEqual(["diary", "progress", "coaching"]);
+  for (const route of ["diary", "progress", "coaching"]) {
+    await expect(links.locator('a[href="#/' + route + '"]')).toHaveCount(0);
+  }
+  for (const route of ["profile", "privacy", "notifications", "foods"]) {
+    await expect(links.locator('a[href="#/' + route + '"]')).toHaveCount(1);
+  }
+
+  await page.goto("./#/diary?date=2026-02-13");
+  await expect(page.getByRole("heading", { name: "Food diary" })).toBeVisible();
+  await page.goto("./#/profile");
+  await page.reload();
+  await expect(diary).not.toBeChecked();
+  await expect(progress).not.toBeChecked();
+  await expect(coaching).not.toBeChecked();
+  await diary.check();
+  await progress.check();
+  await coaching.check();
+  await save.click();
+  await expect(form.getByRole("status")).toHaveText("Menu preferences saved.");
+  expect(hidden).toEqual([]);
+  await expect(links.locator('a[href="#/diary"]')).toHaveCount(1);
+  await expect(links.locator('a[href="#/progress"]')).toHaveCount(1);
+  await expect(links.locator('a[href="#/coaching"]')).toHaveCount(1);
 });
 
 test.describe("trainer application reviews", () => {

@@ -664,7 +664,10 @@ User profiles contain:
 - Trainer relationships.
 - Notification preferences.
 - Dashboard preferences.
+- Visibility preferences for optional navigation links.
 - Gamification preferences.
+
+Members can show or hide Food diary, Food database, Meals, Daily habits, Training programs, Workout history, Exercises, Progress, Goals, Achievements, and Coaching in the navigation menu. Preferences apply across devices and do not change access to those features or remove saved data.
 
 Use predefined avatars instead of user-uploaded images.
 

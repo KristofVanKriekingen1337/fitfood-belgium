@@ -2,7 +2,7 @@ import type {
   Account,
   AdminMember,
   AdminTrainerApplication,
-  Profile,
+  OwnProfile,
   TrainerApplication,
 } from "@/features/account/api";
 import type {
@@ -66,7 +66,7 @@ type ProfileParameters = {
 export type Database = {
   public: {
     Tables: {
-      profiles: Table<Profile & { created_at: string }>;
+      profiles: Table<OwnProfile & { created_at: string }>;
       trainer_applications: Table<
         TrainerApplication & {
           decided_by: string | null;
@@ -116,6 +116,7 @@ export type Database = {
       get_account: Rpc<Record<never, never>, Account[]>;
       complete_onboarding: Rpc<ProfileParameters & { p_adult: boolean }>;
       update_profile: Rpc<ProfileParameters>;
+      save_hidden_menu_items: Rpc<{ p_hidden: string[] }>;
       apply_as_trainer: Rpc<{
         p_biography: string;
         p_specialties: string;

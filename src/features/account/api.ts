@@ -1,6 +1,7 @@
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import { backend, result } from "@/shared/backend";
 import type { Language } from "@/shared/i18n";
+import type { OptionalMenuItem } from "@/shared/menu-items";
 import type { AvatarName } from "@/shared/ui";
 
 export async function deleteOwnAccount() {
@@ -41,6 +42,7 @@ export type Profile = {
   units: "metric" | "imperial";
   avatar: AvatarName;
 };
+export type OwnProfile = Profile & { hidden_menu_items: OptionalMenuItem[] };
 
 export type Account = {
   status:
@@ -111,7 +113,9 @@ export function getProfile(id: string) {
   return result(
     backend()
       .from("profiles")
-      .select("user_id,username,display_name,avatar,language,timezone,units")
+      .select(
+        "user_id,username,display_name,avatar,language,timezone,units,hidden_menu_items",
+      )
       .eq("user_id", id)
       .single(),
   );
@@ -134,6 +138,10 @@ export function saveProfile(values: ProfileValues, onboarding: boolean) {
         })
       : backend().rpc("update_profile", parameters),
   );
+}
+
+export function saveMenuPreferences(hidden: OptionalMenuItem[]) {
+  return result(backend().rpc("save_hidden_menu_items", { p_hidden: hidden }));
 }
 
 export async function listApplications(offset: number, applicant: string) {

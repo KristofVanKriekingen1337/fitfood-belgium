@@ -7,7 +7,8 @@ import { languageFor, setLanguage } from "@/shared/i18n";
 import { Avatar, Button, Field, Notice, Select } from "@/shared/ui";
 import { AccountDeletion } from "./account-deletion";
 import { saveProfile } from "./api";
-import type { Profile, ProfileValues } from "./api";
+import type { OwnProfile, ProfileValues } from "./api";
+import { MenuVisibility } from "./menu-visibility";
 
 const timezones = Array.from(
   new Set(["Europe/Brussels", "UTC", ...Intl.supportedValuesOf("timeZone")]),
@@ -32,7 +33,7 @@ export function ProfilePage({
   profile,
   onSaved,
 }: {
-  profile?: Profile;
+  profile?: OwnProfile;
   onSaved: () => Promise<void>;
 }) {
   const { t, i18n } = useTranslation();
@@ -177,7 +178,16 @@ export function ProfilePage({
           </Button>
         </div>
       </form>
-      {!onboarding && <AccountDeletion />}
+      {profile && (
+        <>
+          <MenuVisibility
+            key={profile.user_id}
+            saved={profile.hidden_menu_items ?? []}
+            onSaved={onSaved}
+          />
+          <AccountDeletion />
+        </>
+      )}
     </div>
   );
 }

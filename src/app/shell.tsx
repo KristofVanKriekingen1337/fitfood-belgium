@@ -1,47 +1,40 @@
 import { useQuery } from "@tanstack/react-query";
 import {
-  Award,
   Bell,
-  BookOpen,
-  ChartNoAxesCombined,
   ClipboardCheck,
-  CookingPot,
-  Dumbbell,
-  History,
   LayoutGrid,
-  ListChecks,
   LockKeyhole,
   LogOut,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
   ShieldCheck,
-  Target,
   UserRound,
-  UsersRound,
-  Utensils,
-  Workflow,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, Outlet } from "react-router";
-import type { Account, Profile } from "@/features/account/api";
+import type { Account, OwnProfile } from "@/features/account/api";
 import { unreadCount } from "@/features/coaching/api";
+import { optionalMenuItems } from "@/shared/menu-items";
+import type { OptionalMenuItem } from "@/shared/menu-items";
 import { Avatar, Brand, Button, Notice } from "@/shared/ui";
 
-const links = [
+const links: {
+  route: string;
+  icon: LucideIcon;
+  label: string;
+  admin?: boolean;
+  menuItem?: OptionalMenuItem;
+}[] = [
   { route: "/", icon: LayoutGrid, label: "nav.overview" },
-  { route: "/diary", icon: BookOpen, label: "nutrition.title" },
-  { route: "/foods", icon: Utensils, label: "food.title" },
-  { route: "/meals", icon: CookingPot, label: "nutrition.meals" },
-  { route: "/habits", icon: ListChecks, label: "habits.title" },
-  { route: "/programs", icon: Workflow, label: "training.programs" },
-  { route: "/workouts", icon: History, label: "training.workouts" },
-  { route: "/exercises", icon: Dumbbell, label: "training.exercises" },
-  { route: "/progress", icon: ChartNoAxesCombined, label: "reporting.title" },
-  { route: "/goals", icon: Target, label: "engagement.goals" },
-  { route: "/achievements", icon: Award, label: "engagement.achievements" },
-  { route: "/coaching", icon: UsersRound, label: "coaching.title" },
+  ...optionalMenuItems.map(({ id, icon, label }) => ({
+    route: "/" + id,
+    icon,
+    label,
+    menuItem: id,
+  })),
   { route: "/notifications", icon: Bell, label: "coaching.notifications" },
   { route: "/profile", icon: UserRound, label: "nav.profile" },
   { route: "/privacy", icon: LockKeyhole, label: "privacy.title" },
@@ -60,7 +53,7 @@ export function Shell({
   onLogout,
 }: {
   account: Account;
-  profile: Profile;
+  profile: OwnProfile;
   onLogout: () => void;
 }) {
   const { t } = useTranslation();
@@ -124,7 +117,11 @@ export function Shell({
         <nav aria-label={t("nav.main")}>
           <p className="nav-caption">{t("nav.main")}</p>
           {links
-            .filter((item) => !item.admin || account.admin)
+            .filter(
+              ({ admin, menuItem }) =>
+                (!admin || account.admin) &&
+                (!menuItem || !profile.hidden_menu_items?.includes(menuItem)),
+            )
             .map(({ route, icon: Icon, label }) => (
               <NavLink
                 key={route}

@@ -1,5 +1,6 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { optionalMenuItems } from "../../src/shared/menu-items";
 import { actor, migrate } from "./fixture";
 
 const trainee = "10000000-0000-4000-8000-000000000001";
@@ -71,6 +72,48 @@ describe("account authorization", () => {
     ).toEqual([]);
   });
 
+  it("saves only supported menu preferences for the current active profile", async () => {
+    const read = "select hidden_menu_items from public.profiles";
+    const save = "select public.save_hidden_menu_items($1)";
+    const allItems = optionalMenuItems.map(({ id }) => id).sort();
+    await actor(db, trainee);
+    expect((await db.query(read)).rows).toEqual([{ hidden_menu_items: [] }]);
+    await db.query(save, [allItems]);
+    await expect(db.query(save, [["privacy"]])).rejects.toMatchObject({
+      code: "23514",
+    });
+    await expect(db.query(save, [[null]])).rejects.toMatchObject({
+      code: "23514",
+    });
+    expect((await db.query(read)).rows).toEqual([
+      { hidden_menu_items: allItems },
+    ]);
+
+    await db.query(save, [["diary", "coaching", "diary"]]);
+    await db.query(
+      "select public.update_profile('test_trainee', 'Test Member', 'bolt', 'en', 'Europe/Brussels', 'metric')",
+    );
+    expect((await db.query(read)).rows).toEqual([
+      { hidden_menu_items: ["coaching", "diary"] },
+    ]);
+
+    await actor(db, admin);
+    expect((await db.query(read)).rows).toEqual([{ hidden_menu_items: [] }]);
+    await expect(
+      db.query(
+        "update public.profiles set hidden_menu_items = array['goals'] where user_id = $1",
+        [trainee],
+      ),
+    ).rejects.toMatchObject({ code: "42501" });
+    await actor(db);
+    await expect(db.query(save, [[]])).rejects.toMatchObject({ code: "42501" });
+    await actor(db, unverified);
+    await expect(db.query(save, [[]])).rejects.toMatchObject({ code: "42501" });
+    await actor(db, trainee);
+    await db.query(save, [[]]);
+    expect((await db.query(read)).rows).toEqual([{ hidden_menu_items: [] }]);
+  });
+
   it("grants additive trainer rights only through authorized review and removes them on revocation", async () => {
     await actor(db, trainee);
     await db.query(
@@ -136,6 +179,9 @@ describe("account authorization", () => {
     expect((await db.query("select * from public.profiles")).rows).toEqual([]);
     await expect(
       db.query(onboard, ["test_trainee", true]),
+    ).rejects.toMatchObject({ code: "42501" });
+    await expect(
+      db.query("select public.save_hidden_menu_items($1)", [["diary"]]),
     ).rejects.toMatchObject({ code: "42501" });
     await db.exec("reset role");
     const audit = await db.query<{ action: string }>(

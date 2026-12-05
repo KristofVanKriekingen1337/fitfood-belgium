@@ -26,11 +26,8 @@ export function DiaryDayTags({ owner, day }: { owner: string; day: string }) {
   });
 
   return (
-    <section
-      className="panel form-stack"
-      aria-labelledby="diary-day-tags-heading"
-    >
-      <h2 id="diary-day-tags-heading">{t("nutrition.dayTags")}</h2>
+    <section className="panel form-stack" aria-label={t("nutrition.dayTags")}>
+      <h2>{t("nutrition.dayTags")}</h2>
       {tags.isPending && <Spinner />}
       {tags.isError && (
         <div className="actions">

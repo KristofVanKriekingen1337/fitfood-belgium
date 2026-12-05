@@ -122,6 +122,7 @@ test("signs in, navigates the member dashboard and loads a dated diary link", as
   await page.goto("./#/diary?date=2026-02-13");
   await expect(page.getByLabel("Diary date")).toHaveValue("2026-02-13");
   await expect(page.getByText("No food logged for this day.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Felt sick" })).toBeVisible();
   expect(
     await page
       .locator("body")

@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { FoodInput } from "../src/features/food/model";
+import type { DiaryDraft } from "../src/features/nutrition/model";
 
 const member = "45000000-0000-4000-8000-000000000001";
 
@@ -193,12 +194,13 @@ test("confirms account deletion from Profile and handles a stale session", async
   expect(deletionRequests).toBe(2);
 });
 
-test("logs food by count or weight on a tagged diary date", async ({
+test("logs and edits portions and measured weight on a tagged diary date", async ({
   page,
 }) => {
   const foodId = "45000000-0000-4000-8000-000000000002";
   const foodName = "Fixture chocolate bites";
   let savedFood: FoodInput | undefined;
+  let savedEntry: DiaryDraft | undefined;
   const tagsByDay = new Map<string, Set<string>>();
   await page.route("**/rest/v1/**", async (route) => {
     const request = route.request();
@@ -222,7 +224,35 @@ test("logs food by count or weight on a tagged diary date", async ({
         savedFood = request.postDataJSON().p_food as FoodInput;
         return route.fulfill({ headers, json: foodId });
       case "/rest/v1/rpc/save_diary_entry":
+        savedEntry = {
+          ...savedEntry,
+          ...request.postDataJSON().p_entry,
+        } as DiaryDraft;
         return route.fulfill({ headers, json: foodId });
+      case "/rest/v1/diary_entries":
+        return route.fulfill({
+          headers,
+          json:
+            savedEntry &&
+            url.searchParams.get("logged_on") === `eq.${savedEntry.logged_on}`
+              ? [
+                  {
+                    ...savedEntry,
+                    id: foodId,
+                    title: foodName,
+                    components: [],
+                    values_per_unit: {
+                      kcal: null,
+                      protein: null,
+                      carbs: null,
+                      fat: null,
+                      saturated: null,
+                      unsaturated: null,
+                    },
+                  },
+                ]
+              : [],
+        });
       case "/rest/v1/diary_day_tags": {
         if (request.method() === "POST") {
           const { logged_on, tag } = request.postDataJSON() as {
@@ -284,27 +314,43 @@ test("logs food by count or weight on a tagged diary date", async ({
   const save = page.getByRole("button", { name: "Save changes", exact: true });
   const pick = page.getByRole("button", { name: foodName });
   const size = page.getByLabel("Size", { exact: true });
-  const quantity = page.getByLabel("Quantity");
-  const grams = page.getByLabel("Grams", { exact: true });
+  const portions = page.getByLabel("Portions", { exact: true });
+  const grams = page.getByLabel("Total grams", { exact: true });
 
   await log.click();
   await pick.click();
   await size.selectOption("One sachet");
-  await quantity.fill("2");
+  await expect(page.getByLabel("Custom category")).toHaveCount(0);
+  await portions.fill("2");
   await expect(grams).toHaveValue("76");
-  await expect(grams).not.toBeEditable();
+  await grams.fill("85");
   const saveCount = page.waitForRequest("**/rpc/save_diary_entry");
   await save.click();
   expect((await saveCount).postDataJSON().p_entry).toMatchObject({
     food_id: foodId,
-    quantity: 2,
-    unit: "One sachet",
+    quantity: 85,
+    unit: "g",
+    portion_count: 2,
+    portion_size: "One sachet",
   });
   await expect(diaryEditorHeading).toBeHidden();
+  await expect(page.getByText(/2 × One sachet \(85 g\)/)).toBeVisible();
+  await page.getByRole("button", { name: "Edit" }).click();
+  await expect(portions).toHaveValue("2");
+  await expect(grams).toHaveValue("85");
+  await portions.fill("2.5");
+  await grams.fill("95");
+  const saveEdit = page.waitForRequest("**/rpc/save_diary_entry");
+  await save.click();
+  expect((await saveEdit).postDataJSON()).toMatchObject({
+    p_id: foodId,
+    p_entry: { quantity: 95, portion_count: 2.5 },
+  });
+  await expect(page.getByText(/2.5 × One sachet \(95 g\)/)).toBeVisible();
 
   await log.click();
   await pick.click();
-  await expect(quantity).not.toBeEditable();
+  await portions.fill("1.5");
   await grams.fill("42.5");
   const saveWeight = page.waitForRequest("**/rpc/save_diary_entry");
   await save.click();
@@ -312,6 +358,7 @@ test("logs food by count or weight on a tagged diary date", async ({
     food_id: foodId,
     quantity: 42.5,
     unit: "g",
+    portion_count: 1.5,
   });
   await expect(diaryEditorHeading).toBeHidden();
   await page.goto("./#/diary?date=2026-02-14");

@@ -44,16 +44,14 @@ export function DiaryEditor({
   const historicalMeasurement = existing && foodMeasurement(existing);
   const basis = food?.basis ?? historicalMeasurement?.basis;
   const sizes = food?.servings.filter((item) => item.name !== food.basis) ?? [];
-  const size =
-    sizes.find((item) => item.name === sizeName)?.quantity ??
-    historicalMeasurement?.size;
-  const directMeasure = Boolean(basis && size === undefined);
-  const [quantity, setQuantity] = useState(String(existing?.quantity ?? 1));
-  const [measuredAmount, setMeasuredAmount] = useState(
-    historicalMeasurement && historicalMeasurement.size === undefined
-      ? String(existing?.quantity ?? "")
-      : "",
-  );
+  const initialCount = historicalMeasurement
+    ? (historicalMeasurement.count ?? 1)
+    : (existing?.quantity ?? 1);
+  const size = historicalMeasurement
+    ? historicalMeasurement.amount / initialCount
+    : sizes.find((item) => item.name === sizeName)?.quantity;
+  const [quantity, setQuantity] = useState(String(initialCount));
+  const [amountOverride, setAmountOverride] = useState<string>();
   const [shared, setShared] = useState(false);
   const [mealOffset, setMealOffset] = useState(0);
   const [selectedMeal, setSelectedMeal] = useState("");
@@ -73,22 +71,34 @@ export function DiaryEditor({
       onClose();
     },
   });
-  const measureLabel = t(basis === "ml" ? "food.milliliters" : "food.grams");
+  const measureLabel = t(
+    basis === "ml" ? "nutrition.totalMilliliters" : "nutrition.totalGrams",
+  );
   const count = asDecimal(quantity);
   const amountFormat = new Intl.NumberFormat(i18n.language, {
-    maximumFractionDigits: 6,
+    maximumFractionDigits: 3,
     useGrouping: false,
   });
-  const total =
+  const measurementChanged =
+    !existing || count !== initialCount || amountOverride !== undefined;
+  const suggestedTotal =
     size !== undefined && count !== null && Number.isFinite(count)
       ? amountFormat.format(count * size)
       : "";
+  const total =
+    amountOverride ??
+    (historicalMeasurement && !measurementChanged
+      ? new Intl.NumberFormat(i18n.language, {
+          maximumFractionDigits: 6,
+          useGrouping: false,
+        }).format(historicalMeasurement.amount)
+      : suggestedTotal);
 
   function chooseFood(next?: Food) {
     setFood(next);
     setSizeName("");
     setQuantity("1");
-    setMeasuredAmount("");
+    setAmountOverride(undefined);
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -96,7 +106,12 @@ export function DiaryEditor({
     setProblem("");
     const data = new FormData(event.currentTarget);
     const text = (field: string) => String(data.get(field) ?? "").trim();
-    const entryQuantity = directMeasure ? asDecimal(measuredAmount) : count;
+    const saveMeasurement = Boolean(basis && measurementChanged);
+    const entryQuantity = saveMeasurement
+      ? asDecimal(total)
+      : historicalMeasurement
+        ? existing?.quantity
+        : count;
     const measured = nutritionInput.safeParse(
       Object.fromEntries(
         nutrientKeys.map((key) => [key, asDecimal(text(key))]),
@@ -105,6 +120,9 @@ export function DiaryEditor({
     const date = text("day");
     const status = text("status") === "planned" ? "planned" : "consumed";
     if (
+      !count ||
+      count <= 0 ||
+      count > 100000 ||
       !entryQuantity ||
       entryQuantity <= 0 ||
       entryQuantity > 100000 ||
@@ -132,8 +150,10 @@ export function DiaryEditor({
         status,
         quantity: entryQuantity,
         notes: text("notes"),
-        category: text("category"),
-        unit: existing?.unit ?? (food ? sizeName || food.basis : undefined),
+        unit: basis ?? existing?.unit,
+        ...(saveMeasurement
+          ? { portion_count: count, portion_size: sizeName || undefined }
+          : {}),
         food_id: food?.id,
         meal_id: selectedMeal || undefined,
         title: text("title"),
@@ -291,7 +311,10 @@ export function DiaryEditor({
         <Select
           label={t("nutrition.unit")}
           value={sizeName}
-          onChange={(event) => setSizeName(event.target.value)}
+          onChange={(event) => {
+            setSizeName(event.target.value);
+            setAmountOverride(undefined);
+          }}
         >
           <option value="">
             {t("nutrition.measureDirectly", { unit: food.basis })}
@@ -303,40 +326,34 @@ export function DiaryEditor({
           ))}
         </Select>
       )}
-      {existing && historicalMeasurement?.size !== undefined && (
-        <Field label={t("nutrition.unit")} value={existing.unit} readOnly />
+      {historicalMeasurement?.sizeName && (
+        <Field
+          label={t("nutrition.unit")}
+          value={historicalMeasurement.sizeName}
+          readOnly
+        />
       )}
       {(origin !== "food" || food || existing) && (
         <div className="form-grid">
           <Field
-            label={t("nutrition.amount")}
+            label={t(basis ? "nutrition.loggedPortions" : "nutrition.amount")}
             inputMode="decimal"
-            value={directMeasure ? "1" : quantity}
+            value={quantity}
             onChange={(event) => setQuantity(event.target.value)}
-            readOnly={directMeasure}
-            hint={
-              directMeasure ? t("nutrition.measuredQuantityHelp") : undefined
-            }
-            required={!directMeasure}
+            required
           />
           {basis && (
             <Field
               label={measureLabel}
               inputMode="decimal"
-              value={directMeasure ? measuredAmount : total}
-              onChange={(event) => setMeasuredAmount(event.target.value)}
-              readOnly={!directMeasure}
-              required={directMeasure}
+              value={total}
+              onChange={(event) => setAmountOverride(event.target.value)}
+              hint={t("nutrition.amountUsedForNutrition")}
+              required
             />
           )}
         </div>
       )}
-      <Field
-        label={t("nutrition.category")}
-        name="category"
-        defaultValue={existing?.category ?? ""}
-        maxLength={60}
-      />
       <Field
         label={t("nutrition.notes")}
         name="notes"

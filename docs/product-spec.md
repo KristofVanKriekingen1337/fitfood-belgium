@@ -808,7 +808,7 @@ Users must be able to log food using:
 
 Calculate nutrition proportionally based on the consumed quantity.
 
-Show the item count and total measured amount separately in the diary. For a saved size, multiply its amount by the count. Users can also enter a total weight or volume directly when they measure food without a saved size.
+Let users edit the portion count and total grams or milliliters independently. A saved size suggests a total based on the count. Nutrition uses the measured total entered by the user. Store the portion count and the measured amount together for food entries.
 
 Example:
 
@@ -960,7 +960,6 @@ Each food diary entry contains:
 - Quantity.
 - Measurement unit.
 - Nutritional snapshot.
-- Optional custom category.
 - Optional notes.
 - Created by.
 - Last modified by.
@@ -992,7 +991,7 @@ Allow users to modify the timestamp.
 
 Allow multiple entries with the same timestamp.
 
-Users can optionally create custom food diary categories.
+Historical entries can display their saved custom category.
 
 ### Daily overview
 

@@ -14,7 +14,7 @@ export type DiaryDraft = {
   logged_time: string;
   title?: string;
   notes: string;
-  category: string;
+  category?: string;
   status: "planned" | "consumed";
   quantity: number;
   origin: "food" | "meal" | "custom";
@@ -22,9 +22,13 @@ export type DiaryDraft = {
   meal_id?: string | null;
   unit?: string;
   values_per_unit?: Nutrients;
+  portion_count?: number;
+  portion_size?: string | null;
 };
 
-export type DiaryEntry = Required<DiaryDraft> & {
+export type DiaryEntry = Required<
+  Omit<DiaryDraft, "category" | "portion_count" | "portion_size">
+> & {
   id: string;
   owner_id: string;
   actor_id: string | null;
@@ -32,13 +36,38 @@ export type DiaryEntry = Required<DiaryDraft> & {
   components: unknown[];
   created_at: string;
   updated_at: string;
+  category: string | null;
+  portion_count: number | null;
+  portion_size: string | null;
 };
 
 export function foodMeasurement(
-  entry: Pick<DiaryEntry, "origin" | "unit" | "components">,
-): { basis: "g" | "ml"; size?: number } | undefined {
+  entry: Pick<
+    DiaryEntry,
+    | "origin"
+    | "unit"
+    | "components"
+    | "quantity"
+    | "portion_count"
+    | "portion_size"
+  >,
+):
+  | {
+      basis: "g" | "ml";
+      amount: number;
+      count: number | null;
+      sizeName: string | null;
+    }
+  | undefined {
   if (entry.origin !== "food") return;
-  if (entry.unit === "g" || entry.unit === "ml") return { basis: entry.unit };
+  if (entry.unit === "g" || entry.unit === "ml") {
+    return {
+      basis: entry.unit,
+      amount: entry.quantity,
+      count: entry.portion_count ?? null,
+      sizeName: entry.portion_size ?? null,
+    };
+  }
   const component = entry.components[0];
   if (
     component &&
@@ -50,7 +79,12 @@ export function foodMeasurement(
     Number.isFinite(component.basis_quantity) &&
     component.basis_quantity > 0
   ) {
-    return { basis: component.basis, size: component.basis_quantity };
+    return {
+      basis: component.basis,
+      amount: entry.quantity * component.basis_quantity,
+      count: entry.quantity,
+      sizeName: entry.unit,
+    };
   }
 }
 

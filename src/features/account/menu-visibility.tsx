@@ -41,7 +41,10 @@ export function MenuVisibility({
         <h2 id={heading}>{t("account.menuVisibility")}</h2>
         <p className="muted">{t("account.menuVisibilityHelp")}</p>
       </div>
-      <fieldset className="form-grid min-w-0" disabled={mutation.isPending}>
+      <fieldset
+        className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2"
+        disabled={mutation.isPending}
+      >
         <legend className="sr-only">{t("account.menuVisibility")}</legend>
         {optionalMenuItems.map(({ id, label }) => (
           <label className="check-label" key={id}>
@@ -58,7 +61,7 @@ export function MenuVisibility({
                 );
               }}
             />
-            {t(label)}
+            <span className="min-w-0 [overflow-wrap:anywhere]">{t(label)}</span>
           </label>
         ))}
       </fieldset>

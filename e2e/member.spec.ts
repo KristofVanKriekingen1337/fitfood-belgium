@@ -147,6 +147,7 @@ test("saves and restores optional menu links from Profile", async ({
   page,
 }) => {
   let hidden: string[] = [];
+  let language = "en";
   await page.route("**/rest/v1/profiles?**", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
     await route.fulfill({
@@ -156,7 +157,7 @@ test("saves and restores optional menu links from Profile", async ({
         username: "fixture_member",
         display_name: "Test Athlete",
         avatar: "bolt",
-        language: "en",
+        language,
         timezone: "Europe/Brussels",
         units: "metric",
         hidden_menu_items: hidden,
@@ -216,6 +217,17 @@ test("saves and restores optional menu links from Profile", async ({
   await expect(links.locator('a[href="#/diary"]')).toHaveCount(1);
   await expect(links.locator('a[href="#/progress"]')).toHaveCount(1);
   await expect(links.locator('a[href="#/coaching"]')).toHaveCount(1);
+
+  language = "nl";
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "Zichtbaarheid van menu-items" }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
 });
 
 test.describe("trainer application reviews", () => {

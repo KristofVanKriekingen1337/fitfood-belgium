@@ -11,6 +11,7 @@ const eventLabels: Record<Notification["event"], string> = {
   accepted: "coaching.noticeAccepted",
   rejected: "coaching.noticeRejected",
   disconnected: "coaching.noticeDisconnected",
+  cancelled: "coaching.noticeCancelled",
   trainer_approved: "coaching.noticeApproved",
   trainer_rejected: "coaching.noticeDenied",
   trainer_revoked: "coaching.noticeRevoked",

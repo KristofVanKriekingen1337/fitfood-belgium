@@ -9,7 +9,7 @@ An eligible signed-in user can act as a trainee for their own data. Trainer and 
 | Profile and preferences | R/U of own editable fields | Published trainer profile only | R of selected trainee identity and activity summary | R of administrative identity/status fields | Scoped R through support workflow |
 | Role, status and eligibility | R of own status and capabilities, approved onboarding transition | — | — | R and allowed audited role/status transitions | — |
 | Trainer application and profile | Submit, read own decision, update own approved profile | R of approved trainer directory fields | Same as owner for their own trainer profile | Review, approve, reject or revoke | — |
-| Coaching relationship | Trainee requests, both participants read own history and disconnect | — | Invited trainer accepts/rejects pending request | Review related audit metadata | — |
+| Coaching relationship | Trainee requests and can cancel a pending outgoing request. Both participants read own history and disconnect. | — | Invited trainer accepts/rejects pending request | Review related audit metadata | — |
 | Food catalog and linked details | C/R/U/D for own definitions, report any visible food | R of active foods, C of own, report | Same as other active account | R/U/D of catalog, moderate reports, manage categories | — |
 | Favorites and private diary categories | C/R/U/D for own | — | R of categories when editing diary data | — | Scoped R if included in granted area |
 | Private meals and program trees | C/R/U/D | — | C/R/U/D within trainee scope, including assignment copies | — | Scoped R through support workflow |

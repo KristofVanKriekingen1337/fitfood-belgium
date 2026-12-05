@@ -43,18 +43,34 @@ it("uses the chosen timezone and moves whole local calendar days", () => {
   expect(moveDay("2026-03-29", 1)).toBe("2026-03-30");
 });
 
-it("keeps recorded size weights and direct measurements distinct", () => {
+it("keeps portions separate from actual amounts and reads earlier diary entries", () => {
+  const legacy = {
+    origin: "food",
+    quantity: 2,
+    portion_count: null,
+    portion_size: null,
+  } as const;
   expect(
     foodMeasurement({
-      origin: "food",
+      ...legacy,
       unit: "One sachet",
       components: [{ basis: "g", basis_quantity: 38 }],
     }),
-  ).toEqual({ basis: "g", size: 38 });
+  ).toEqual({ basis: "g", amount: 76, count: 2, sizeName: "One sachet" });
   expect(
-    foodMeasurement({ origin: "food", unit: "ml", components: [] }),
-  ).toEqual({ basis: "ml" });
+    foodMeasurement({ ...legacy, unit: "ml", components: [], quantity: 250 }),
+  ).toEqual({ basis: "ml", amount: 250, count: null, sizeName: null });
   expect(
-    foodMeasurement({ origin: "food", unit: "Old size", components: [] }),
+    foodMeasurement({
+      ...legacy,
+      unit: "g",
+      components: [],
+      quantity: 85,
+      portion_count: 2.5,
+      portion_size: "One sachet",
+    }),
+  ).toEqual({ basis: "g", amount: 85, count: 2.5, sizeName: "One sachet" });
+  expect(
+    foodMeasurement({ ...legacy, unit: "Old size", components: [] }),
   ).toBeUndefined();
 });

@@ -8,6 +8,7 @@ import {
   removeEntry,
 } from "@/features/nutrition/api";
 import { DiaryEditor } from "@/features/nutrition/diary-editor";
+import { DiaryAmount } from "@/features/nutrition/diary-amount";
 import { localDay } from "@/features/nutrition/model";
 import type { DiaryEntry } from "@/features/nutrition/model";
 import { TargetsPanel } from "@/features/nutrition/targets-panel";
@@ -200,8 +201,9 @@ export function TraineePage({ actor }: { actor: string }) {
                 <div>
                   <strong>{entry.title}</strong>
                   <p className="muted">
-                    {entry.logged_time.slice(0, 5)} · {entry.quantity}{" "}
-                    {entry.unit} · {t("nutrition." + entry.status)}
+                    {entry.logged_time.slice(0, 5)} ·{" "}
+                    <DiaryAmount entry={entry} /> ·{" "}
+                    {t("nutrition." + entry.status)}
                   </p>
                 </div>
                 {foodDelete === entry.id ? (

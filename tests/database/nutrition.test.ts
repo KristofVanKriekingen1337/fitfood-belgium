@@ -45,7 +45,6 @@ async function saveEntry(
         status: "consumed",
         quantity: 1,
         notes: "",
-        category: "",
         ...draft,
       }),
       refresh,
@@ -226,6 +225,102 @@ describe("catalog and nutrition history", () => {
     await expect(saveEntry({ quantity: 3 }, id)).rejects.toMatchObject({
       code: "42501",
     });
+  });
+
+  it("uses measured weight for nutrition and copies the independent portion count", async () => {
+    await actor(db, owner);
+    const food = await createFood();
+    const day = "2020-04-04";
+    const entry = await saveEntry({
+      logged_on: day,
+      origin: "food",
+      food_id: food,
+      unit: "g",
+      quantity: 85,
+      portion_count: 2.5,
+      portion_size: "Scoop",
+    });
+    const summary =
+      "select quantity, unit, portion_count, portion_size, (values_per_unit->>'protein')::numeric * quantity as protein from public.diary_entries";
+    const expected = {
+      quantity: "85.000",
+      unit: "g",
+      portion_count: "2.500",
+      portion_size: "Scoop",
+      protein: expect.stringMatching(/^17(?:\.0+)?$/),
+    };
+    expect((await db.query(`${summary} where id = $1`, [entry])).rows).toEqual([
+      expected,
+    ]);
+    await db.query("select public.copy_diary($1, $2, $3)", [
+      day,
+      "2020-04-05",
+      entry,
+    ]);
+    expect(
+      (await db.query(`${summary} where logged_on = $1`, ["2020-04-05"])).rows,
+    ).toEqual([expected]);
+
+    await expect(
+      saveEntry({
+        origin: "food",
+        food_id: food,
+        unit: "ml",
+        quantity: 85,
+        portion_count: 2.5,
+      }),
+    ).rejects.toMatchObject({ code: "22023" });
+    await actor(db, neighbor);
+    await expect(
+      saveEntry({ quantity: 115, portion_count: 3 }, entry),
+    ).rejects.toMatchObject({ code: "42501" });
+  });
+
+  it("preserves legacy values on notes edits and uses the original snapshot when overriding a weight", async () => {
+    await actor(db, owner);
+    const food = await createFood();
+    const logged_on = "2020-04-07";
+    const entry = await saveEntry({
+      logged_on,
+      origin: "food",
+      food_id: food,
+      unit: "Scoop",
+      quantity: 2,
+      category: "Original category",
+    });
+    await db.query("select public.save_food($1, $2)", [
+      food,
+      JSON.stringify({ ...foodRequest, protein: 40, servings: [] }),
+    ]);
+    const summary =
+      "select unit, portion_count, portion_size, category, (values_per_unit->>'protein')::numeric * quantity as protein from public.diary_entries where id = $1";
+    await saveEntry({ logged_on, quantity: 2, notes: "Edited notes" }, entry);
+    expect((await db.query(summary, [entry])).rows).toEqual([
+      {
+        unit: "Scoop",
+        portion_count: null,
+        portion_size: null,
+        category: "Original category",
+        protein: expect.stringMatching(/^20(?:\.0+)?$/),
+      },
+    ]);
+
+    const measured = { logged_on, quantity: 85, portion_count: 2 };
+    await saveEntry(measured, entry);
+    const retained = {
+      unit: "g",
+      portion_count: "2.000",
+      portion_size: "Scoop",
+      category: "Original category",
+      protein: expect.stringMatching(/^17(?:\.0+)?$/),
+    };
+    expect((await db.query(summary, [entry])).rows).toEqual([retained]);
+    await saveEntry({ logged_on, quantity: 85 }, entry);
+    expect((await db.query(summary, [entry])).rows).toEqual([retained]);
+    await saveEntry(measured, entry, true);
+    expect((await db.query(summary, [entry])).rows).toEqual([
+      { ...retained, protein: expect.stringMatching(/^34(?:\.0+)?$/) },
+    ]);
   });
 
   it("retains a logged meal when its portions, ingredients and source change", async () => {

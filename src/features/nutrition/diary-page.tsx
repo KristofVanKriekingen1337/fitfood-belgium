@@ -15,7 +15,8 @@ import {
 } from "./api";
 import { DiaryEditor } from "./diary-editor";
 import { DiaryDayTags } from "./diary-day-tags";
-import { foodMeasurement, localDay, moveDay, summarize } from "./model";
+import { DiaryAmount } from "./diary-amount";
+import { localDay, moveDay, summarize } from "./model";
 import type { DiaryEntry } from "./model";
 import { TargetsPanel } from "./targets-panel";
 import { WaterPanel } from "./water-panel";
@@ -250,55 +251,46 @@ export function DiaryPage({ profile }: { profile: Profile }) {
         {diary.isSuccess && diary.data.length === 0 && (
           <p className="muted">{t("nutrition.noEntry")}</p>
         )}
-        {diary.data?.map((row) => {
-          const measurement = foodMeasurement(row);
-          const amount =
-            measurement?.size === undefined
-              ? undefined
-              : `${number(row.quantity * measurement.size)} ${measurement.basis}`;
-          return (
-            <article className="heading-actions small-record" key={row.id}>
-              <div>
-                <h3>{row.title}</h3>
-                <p className="muted">
-                  {row.logged_time.slice(0, 5)} · {number(row.quantity)}{" "}
-                  {row.unit === "portion" ? t("nutrition.portion") : row.unit}
-                  {amount && " (" + amount + ")"} ·{" "}
-                  {t("nutrition." + row.status)}
-                  {row.category && " · " + row.category}
-                </p>
-                {row.notes && <p>{row.notes}</p>}
+        {diary.data?.map((row) => (
+          <article className="heading-actions small-record" key={row.id}>
+            <div>
+              <h3>{row.title}</h3>
+              <p className="muted">
+                {row.logged_time.slice(0, 5)} · <DiaryAmount entry={row} /> ·{" "}
+                {t("nutrition." + row.status)}
+                {row.category && " · " + row.category}
+              </p>
+              {row.notes && <p>{row.notes}</p>}
+            </div>
+            {deleteId === row.id ? (
+              <div className="actions">
+                <p>{t("nutrition.remove")}</p>
+                <Button
+                  variant="outline"
+                  disabled={deletion.isPending}
+                  onClick={() => deletion.mutate(row.id)}
+                >
+                  {t("common.delete")}
+                </Button>
+                <Button variant="ghost" onClick={() => setDeleteId("")}>
+                  {t("common.cancel")}
+                </Button>
               </div>
-              {deleteId === row.id ? (
-                <div className="actions">
-                  <p>{t("nutrition.remove")}</p>
-                  <Button
-                    variant="outline"
-                    disabled={deletion.isPending}
-                    onClick={() => deletion.mutate(row.id)}
-                  >
-                    {t("common.delete")}
-                  </Button>
-                  <Button variant="ghost" onClick={() => setDeleteId("")}>
-                    {t("common.cancel")}
-                  </Button>
-                </div>
-              ) : (
-                <div className="actions">
-                  <Button variant="ghost" onClick={() => setEditor(row)}>
-                    {t("common.edit")}
-                  </Button>
-                  <Button variant="ghost" onClick={() => setCopy(row)}>
-                    {t("nutrition.copy")}
-                  </Button>
-                  <Button variant="ghost" onClick={() => setDeleteId(row.id)}>
-                    {t("common.delete")}
-                  </Button>
-                </div>
-              )}
-            </article>
-          );
-        })}
+            ) : (
+              <div className="actions">
+                <Button variant="ghost" onClick={() => setEditor(row)}>
+                  {t("common.edit")}
+                </Button>
+                <Button variant="ghost" onClick={() => setCopy(row)}>
+                  {t("nutrition.copy")}
+                </Button>
+                <Button variant="ghost" onClick={() => setDeleteId(row.id)}>
+                  {t("common.delete")}
+                </Button>
+              </div>
+            )}
+          </article>
+        ))}
       </section>
       {water.isPending && <Spinner />}
       {water.isError && (

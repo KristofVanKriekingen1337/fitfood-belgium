@@ -58,6 +58,71 @@ it("awards supported XP once and removes the award after its evidence disappears
   expect((await db.query(read)).rows).toEqual([{ earned_xp: 0 }]);
 });
 
+it("saves personal goals with only details and preserves earlier tracking on edit", async () => {
+  await actor(db, member);
+  const createGoal =
+    "insert into public.goals (name, description, deadline) values ($1,$2,$3)";
+  const title = "Reach my weight goal";
+  await db.query(createGoal, [
+    title,
+    "Review my weight each week",
+    "2027-06-04",
+  ]);
+  await expect(
+    db.query(createGoal, ["Incomplete goal", "A description", null]),
+  ).rejects.toMatchObject({ code: "23514" });
+  await expect(
+    db.query(createGoal, ["Incomplete goal", "  ", "2027-06-04"]),
+  ).rejects.toMatchObject({ code: "23514" });
+  await db.exec(`
+    insert into public.goals (name, kind, category, target, manual_progress)
+    values ('Earlier goal', 'manual', 'Training', 12, 4);
+    update public.goals set name = 'Revised earlier goal',
+      description = 'Three sets of twelve', deadline = '2027-06-04'
+    where name = 'Earlier goal';
+  `);
+  expect(
+    (
+      await db.query(
+        "select name, kind, target, category, manual_progress from public.goals order by name",
+      )
+    ).rows,
+  ).toEqual([
+    {
+      name: title,
+      kind: null,
+      target: null,
+      category: null,
+      manual_progress: "0.000",
+    },
+    {
+      name: "Revised earlier goal",
+      kind: "manual",
+      target: "12.000",
+      category: "Training",
+      manual_progress: "4.000",
+    },
+  ]);
+  const other = "50000000-0000-4000-8000-000000000003";
+  await db.exec("reset role");
+  await db.query(
+    "insert into auth.users (id, email_confirmed_at) values ($1,now())",
+    [other],
+  );
+  await actor(db, other);
+  await db.exec(
+    "select public.complete_onboarding('other_goal_owner', 'Other Member', 'bolt', 'en', 'UTC', 'metric', true)",
+  );
+  expect((await db.query("select id from public.goals")).rows).toEqual([]);
+  expect(
+    (
+      await db.query(
+        "update public.goals set description = 'Wrong owner' returning id",
+      )
+    ).rows,
+  ).toEqual([]);
+});
+
 it("limits deletion to server checks and cascades personal records when Auth removes an identity", async () => {
   await actor(db, member);
   await expect(

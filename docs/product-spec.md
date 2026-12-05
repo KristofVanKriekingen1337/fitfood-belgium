@@ -1786,7 +1786,7 @@ Allow users to open any historical workout and view individual set performance.
 
 Allow editing or deleting historical workouts.
 
-Deleting or modifying historical workouts must recalculate affected reports, personal records, goals and achievements where applicable.
+Deleting or modifying historical workouts must recalculate affected reports, personal records and achievements where applicable.
 
 ---
 
@@ -2112,16 +2112,7 @@ Do not calculate adult BMI interpretations for minors.
 
 Allow multiple simultaneous personal goals.
 
-Support:
-
-- Automatically tracked goals.
-- Manually tracked goals.
-- Optional deadlines.
-- Optional descriptions.
-- Goal categories.
-- Progress indicators.
-- Completed goals.
-- Archived goals.
+Each new goal has a title, a description and a deadline. People can edit, archive, restore or delete their goals. Earlier goals keep their saved information and can be edited in the same form.
 
 Examples:
 
@@ -2130,12 +2121,9 @@ Examples:
 - Bench press 100kg.
 - Complete 50 workouts.
 - Complete a personal habit streak.
+- Reach a personal body-weight goal.
 
 Connected trainers can assign goals.
-
-Users can modify their goals.
-
-Automatically update progress when relevant workout data changes.
 
 Avoid competitive or gamified weight-loss goals.
 

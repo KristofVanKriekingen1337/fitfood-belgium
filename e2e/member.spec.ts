@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test as base } from "@playwright/test";
+import type { GoalSummary } from "../src/features/engagement/api";
 import type { FoodInput } from "../src/features/food/model";
 import type { DiaryDraft } from "../src/features/nutrition/model";
 
@@ -192,6 +193,86 @@ test.describe("trainer application reviews", () => {
       ).toBeVisible();
     }
   });
+});
+
+test("creates and edits goals using only a title, description and deadline", async ({
+  page,
+}) => {
+  const legacy: GoalSummary = {
+    id: "45000000-0000-4000-8000-000000000031",
+    name: "Earlier pull-up goal",
+    description: null,
+    deadline: null,
+    archived: false,
+  };
+  const newId = "45000000-0000-4000-8000-000000000032";
+  const rows = new Map([[legacy.id, legacy]]);
+  await page.route("**/rest/v1/goals**", async (route) => {
+    const request = route.request();
+    const headers = { "access-control-allow-origin": "*" };
+    if (request.method() === "OPTIONS") return route.fallback();
+    if (request.method() === "GET") {
+      return route.fulfill({ json: [...rows.values()], headers });
+    }
+    const id =
+      new URL(request.url()).searchParams.get("id")?.replace(/^eq\./, "") ??
+      newId;
+    rows.set(id, {
+      archived: false,
+      ...rows.get(id),
+      ...request.postDataJSON(),
+      id,
+    });
+    return route.fulfill({ status: 204, headers });
+  });
+  await page.goto("./#/goals");
+  await page.getByRole("button", { name: "Create goal" }).click();
+  const title = page.getByLabel("Title", { exact: true });
+  const description = page.getByLabel("Description", { exact: true });
+  const deadline = page.getByLabel("Deadline", { exact: true });
+  const save = page.getByRole("button", { name: "Save changes" });
+  await expect(
+    page.locator("form").locator("input, textarea, select"),
+  ).toHaveCount(3);
+  await title.fill("Reach my weight goal");
+  await description.fill("   ");
+  await deadline.fill("2027-06-04");
+  await save.click();
+  await expect(page.getByRole("alert")).toContainText("Enter a title");
+  expect(rows.size).toBe(1);
+  await description.fill("Check in weekly and review the trend.");
+  const created = page.waitForRequest(
+    (request) =>
+      request.url().includes("/rest/v1/goals") && request.method() === "POST",
+  );
+  await save.click();
+  expect((await created).postDataJSON()).toEqual({
+    name: "Reach my weight goal",
+    description: "Check in weekly and review the trend.",
+    deadline: "2027-06-04",
+    manual_progress: null,
+  });
+  await expect(
+    page.getByRole("heading", { name: "Reach my weight goal" }),
+  ).toBeVisible();
+  await expect(page.locator("time")).toHaveAttribute("datetime", "2027-06-04");
+  const earlier = page.getByRole("article").filter({ hasText: legacy.name });
+  await earlier.getByRole("button", { name: "Edit" }).click();
+  await expect(title).toHaveValue(legacy.name);
+  await description.fill("Complete 3×12 pull-ups.");
+  await deadline.fill("2027-07-04");
+  const updated = page.waitForRequest(
+    (request) =>
+      request.url().includes("/rest/v1/goals") && request.method() === "PATCH",
+  );
+  await save.click();
+  expect((await updated).postDataJSON()).toEqual({
+    name: legacy.name,
+    description: "Complete 3×12 pull-ups.",
+    deadline: "2027-07-04",
+  });
+  await expect(earlier.getByText("Complete 3×12 pull-ups.")).toBeVisible();
+  await expect(page.getByRole("progressbar")).toHaveCount(0);
 });
 
 test("confirms account deletion from Profile and handles a stale session", async ({

@@ -6,13 +6,23 @@ export type Goal = {
   name: string;
   description: string | null;
   deadline: string | null;
-  kind: "manual" | "workouts";
+  kind: "manual" | "workouts" | null;
   category: string | null;
-  target: number;
-  manual_progress: number;
+  target: number | null;
+  manual_progress: number | null;
   archived: boolean;
   created_at: string;
 };
+export type GoalSummary = Pick<
+  Goal,
+  "id" | "name" | "description" | "deadline" | "archived"
+>;
+export type GoalDetails = {
+  name: string;
+  description: string;
+  deadline: string;
+};
+
 export type Achievement = {
   id: string;
   progress: number;
@@ -27,7 +37,7 @@ export async function goals(id: string, archived: boolean, offset: number) {
     (await result(
       backend()
         .from("goals")
-        .select("*")
+        .select("id,name,description,deadline,archived")
         .eq("owner_id", id)
         .eq("archived", archived)
         .order("created_at", { ascending: false })
@@ -37,21 +47,14 @@ export async function goals(id: string, archived: boolean, offset: number) {
   );
 }
 
-export function saveGoal(
-  value: Pick<
-    Goal,
-    | "name"
-    | "description"
-    | "deadline"
-    | "kind"
-    | "category"
-    | "target"
-    | "manual_progress"
-  >,
-  id?: string,
-) {
+export function saveGoal(value: GoalDetails, id?: string) {
   const table = backend().from("goals");
-  return result(id ? table.update(value).eq("id", id) : table.insert(value));
+  // Open sessions on the previous build hide progress when it is null.
+  return result(
+    id
+      ? table.update(value).eq("id", id)
+      : table.insert({ ...value, manual_progress: null }),
+  );
 }
 
 export function archiveGoal(id: string, archived: boolean) {
@@ -60,10 +63,6 @@ export function archiveGoal(id: string, archived: boolean) {
 
 export function removeGoal(id: string) {
   return result(backend().from("goals").delete().eq("id", id));
-}
-
-export function completedWorkoutCount(id: string) {
-  return result(backend().rpc("completed_workouts", { p_subject: id }));
 }
 
 export async function achievements() {

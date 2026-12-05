@@ -88,6 +88,19 @@ function onboard(client, name) {
   );
 }
 
+function requestDeletion(token, body, origin = new URL(redirect).origin) {
+  return fetch(new URL("/functions/v1/delete-account", api), {
+    method: "POST",
+    headers: {
+      apikey: settings.ANON_KEY,
+      origin,
+      "content-type": "application/json",
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(body),
+  });
+}
+
 try {
   const registered = await response(
     first.auth.signUp({
@@ -197,11 +210,78 @@ try {
   );
   const changedPassword = password + "-updated";
   await response(restored.auth.updateUser({ password: changedPassword }));
-  await response(
+  const recent = await response(
     first.auth.signInWithPassword({ email, password: changedPassword }),
   );
+  const token = recent.session.access_token;
+  assert.equal(
+    (await requestDeletion(undefined, { confirm: true })).status,
+    401,
+  );
+  assert.equal(
+    (
+      await requestDeletion(
+        token,
+        { confirm: true },
+        "https://untrusted.example.test",
+      )
+    ).status,
+    403,
+  );
+  assert.equal((await requestDeletion(token, { confirm: false })).status, 400);
+  assert.equal(
+    (
+      await requestDeletion(token, {
+        confirm: true,
+        user_id: unrelated.user.id,
+      })
+    ).status,
+    400,
+  );
+
+  const { session: revoked } = await response(stranger.auth.getSession());
+  await response(stranger.auth.signOut({ scope: "local" }));
+  assert(
+    [401, 403].includes(
+      (await requestDeletion(revoked.access_token, { confirm: true })).status,
+    ),
+  );
+
+  await response(first.from("diary_day_tags").insert(tag));
+  const deleted = await requestDeletion(token, { confirm: true });
+  assert.equal(deleted.status, 200);
+  temporary.splice(temporary.indexOf(profile.user_id), 1);
+  assert.deepEqual(await deleted.json(), { outcome: "deleted" });
+  assert.equal((await requestDeletion(token, { confirm: true })).status, 401);
+  assert.equal(
+    (await management.auth.admin.getUserById(profile.user_id)).error?.status,
+    404,
+  );
+  assert.equal(
+    (await response(management.auth.admin.getUserById(unrelated.user.id))).user
+      .id,
+    unrelated.user.id,
+  );
+  assert.deepEqual(
+    await response(
+      management
+        .from("profiles")
+        .select("user_id")
+        .eq("user_id", profile.user_id),
+    ),
+    [],
+  );
+  assert.deepEqual(
+    await response(
+      management
+        .from("diary_day_tags")
+        .select("tag")
+        .eq("owner_id", profile.user_id),
+    ),
+    [],
+  );
   console.log(
-    "Local Supabase verified email confirmation, password recovery, account onboarding and cross-account API denial.",
+    "Local Supabase verified authentication, onboarding, cross-account denial and self-service deletion.",
   );
 } finally {
   for (const id of temporary)

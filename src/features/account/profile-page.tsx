@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { languageFor, setLanguage } from "@/shared/i18n";
 import { Avatar, Button, Field, Notice, Select } from "@/shared/ui";
+import { AccountDeletion } from "./account-deletion";
 import { saveProfile } from "./api";
 import type { Profile, ProfileValues } from "./api";
 
@@ -176,6 +177,7 @@ export function ProfilePage({
           </Button>
         </div>
       </form>
+      {!onboarding && <AccountDeletion />}
     </div>
   );
 }

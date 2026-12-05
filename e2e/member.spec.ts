@@ -134,6 +134,65 @@ test("signs in, navigates the member dashboard and loads a dated diary link", as
   expect(result.violations).toEqual([]);
 });
 
+test("confirms account deletion from Profile and handles a stale session", async ({
+  page,
+}) => {
+  let deletionRequests = 0;
+  const headers = { "access-control-allow-origin": "*" };
+  await page.route("**/functions/v1/delete-account", async (route) => {
+    if (route.request().method() === "OPTIONS") return route.fallback();
+    expect(route.request().postDataJSON()).toEqual({ confirm: true });
+    deletionRequests++;
+    return route.fulfill(
+      deletionRequests === 1
+        ? { headers, status: 403, json: { outcome: "reauthenticate" } }
+        : { headers, json: { outcome: "deleted" } },
+    );
+  });
+  await page.route("**/auth/v1/logout**", async (route) => {
+    if (route.request().method() === "OPTIONS") return route.fallback();
+    return route.fulfill({ headers, status: 204 });
+  });
+
+  const trigger = page.getByRole("button", {
+    name: "Delete my account",
+    exact: true,
+  });
+  const dialog = page.getByRole("dialog", {
+    name: "Are you sure you want to delete your account?",
+  });
+  const cancel = dialog.getByRole("button", { name: "Cancel" });
+  const confirm = dialog.getByRole("button", { name: "Delete my account" });
+
+  await page.goto("./#/privacy");
+  await trigger.click();
+  await expect(dialog).toBeVisible();
+  await cancel.click();
+  await expect(dialog).toBeHidden();
+  expect(deletionRequests).toBe(0);
+
+  await page.goto("./#/profile");
+  await trigger.click();
+  await expect(dialog.getByText(/permanently removes/)).toBeVisible();
+  await expect(cancel).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+  expect(deletionRequests).toBe(0);
+
+  await trigger.click();
+  await confirm.click();
+  await expect(dialog.getByRole("alert")).toHaveText(
+    /Sign out and sign in again/,
+  );
+  expect(deletionRequests).toBe(1);
+  await confirm.click();
+  await expect(
+    page.getByRole("heading", { name: "Welcome back." }),
+  ).toBeVisible();
+  expect(deletionRequests).toBe(2);
+});
+
 test("logs food by count or weight on a tagged diary date", async ({
   page,
 }) => {

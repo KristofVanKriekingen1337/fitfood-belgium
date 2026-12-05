@@ -34,10 +34,13 @@ const nl: typeof en = {
     reactivated: "Account hersteld",
     statistics: "Platformstatistieken",
     deleteAccount: "Mijn account verwijderen",
+    deletionTitle: "Weet je zeker dat je je account wilt verwijderen?",
     deletionHelp:
       "Je account en persoonlijke logboeken worden definitief verwijderd.",
-    deletionConfirm:
-      "Ik bevestig dat ik mijn account definitief wil verwijderen.",
+    deletingAccount: "Account wordt verwijderd…",
+    deletionDone: "Je account is verwijderd.",
+    deletionError:
+      "Je account kon niet worden verwijderd. Probeer het opnieuw.",
     signInAgain:
       "Meld je opnieuw aan voordat je de verwijdering van je account bevestigt.",
     users: "Geregistreerde accounts",

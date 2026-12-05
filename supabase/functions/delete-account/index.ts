@@ -30,7 +30,11 @@ Deno.serve(async (request) => {
   } catch {
     return reply(400, "invalid-request");
   }
-  if (!confirmation || typeof confirmation !== "object" || !("confirm" in confirmation) || confirmation.confirm !== true) {
+  if (
+    !confirmation || typeof confirmation !== "object" ||
+    Object.keys(confirmation).length !== 1 ||
+    !("confirm" in confirmation) || confirmation.confirm !== true
+  ) {
     return reply(400, "invalid-request");
   }
 

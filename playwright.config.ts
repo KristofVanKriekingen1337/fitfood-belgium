@@ -29,6 +29,7 @@ export default defineConfig({
       VITE_PUBLIC_BASE: "/fitfood/",
       VITE_SUPABASE_URL: "http://127.0.0.1:54321",
       VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_e2e_fixture",
+      VITE_ENABLE_ACCOUNT_DELETION: "true",
     },
     timeout: 30000,
   },

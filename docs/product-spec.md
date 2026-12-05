@@ -2564,7 +2564,7 @@ Support data exports in:
 - JSON.
 - CSV where appropriate.
 
-Account deletion must require explicit confirmation and appropriate reauthentication.
+Account deletion is available from Profile and Data and privacy. A confirmation dialog explains that deleting the account permanently removes its personal tracking records. Deletion requires explicit confirmation and a recent sign-in.
 
 Implement account deletion using a secure privileged backend operation.
 

@@ -607,6 +607,18 @@ legend {
 .form-panel {
   width: min(100%, 43rem);
 }
+.account-delete-action {
+  border-color: var(--error);
+}
+.account-deletion-dialog {
+  margin: auto;
+  width: min(30rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  color: var(--foreground);
+}
+.account-deletion-dialog::backdrop {
+  background: rgb(0 0 0 / 75%);
+}
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

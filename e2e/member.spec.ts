@@ -392,6 +392,116 @@ test.describe("coached trainee progress", () => {
   });
 });
 
+test.describe("trainer connections", () => {
+  test.use({ trainer: true });
+
+  test("searches a coach's roster and shows cancelled incoming requests only in Archived", async ({
+    page,
+  }) => {
+    const roster: Relationship[] = Array.from({ length: 22 }, (_, index) => ({
+      id:
+        "45000000-0000-4000-8000-" + (100 + index).toString().padStart(12, "0"),
+      trainer_id: member,
+      trainee_id:
+        "45000000-0000-4000-8000-" + (200 + index).toString().padStart(12, "0"),
+      status: "accepted",
+      username: index === 21 ? "delacroix" : "member_" + index,
+      display_name:
+        index === 21 ? "Élodie Delacroix" : "Trainee " + (index + 1),
+      avatar: "bolt",
+      updated_at: "2026-02-13T00:00:00Z",
+    }));
+    const archiveId = "45000000-0000-4000-8000-000000000240";
+    await page.route("**/rest/v1/rpc/coaching_connections", async (route) => {
+      if (route.request().method() === "OPTIONS") return route.fallback();
+      await route.fulfill({
+        headers: { "access-control-allow-origin": "*" },
+        json: [
+          ...roster,
+          { ...roster[21], id: archiveId, status: "cancelled" },
+          {
+            ...roster[0],
+            id: "45000000-0000-4000-8000-000000000241",
+            trainee_id: "45000000-0000-4000-8000-000000000242",
+            display_name: "Archived Trainee",
+            username: "archived_trainee",
+            status: "cancelled",
+          },
+        ],
+      });
+    });
+    await page.route("**/rest/v1/notifications?**", async (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      await route.fulfill({
+        headers: { "access-control-allow-origin": "*" },
+        json: [
+          {
+            id: "45000000-0000-4000-8000-000000000243",
+            owner_id: member,
+            event: "cancelled",
+            related_id: archiveId,
+            created_at: "2026-02-13T00:00:00Z",
+            read_at: null,
+          },
+        ],
+      });
+    });
+
+    await page.goto("./#/coaching");
+    const cards = page.getByRole("article");
+    await expect(cards).toHaveCount(22);
+    await expect(page.getByText("Archived Trainee")).toHaveCount(0);
+    const search = page.getByRole("searchbox", {
+      name: "Search connections by name or username",
+    });
+    await search.fill("  ELODIE  ");
+    await expect(cards).toHaveCount(1);
+    await expect(
+      cards.getByRole("heading", { name: "Élodie Delacroix" }),
+    ).toBeVisible();
+    await expect(
+      cards.getByRole("link", { name: "View trainee" }),
+    ).toBeVisible();
+    await search.fill("@MEMBER_20");
+    await expect(cards).toHaveCount(1);
+    await expect(
+      cards.getByRole("heading", { name: "Trainee 21" }),
+    ).toBeVisible();
+    await search.fill("archived_trainee");
+    await expect(cards).toHaveCount(0);
+    await expect(
+      page
+        .getByRole("status")
+        .filter({ hasText: "No connections match your search." }),
+    ).toBeVisible();
+    await search.clear();
+    await expect(cards).toHaveCount(22);
+
+    const archiveTab = page.getByRole("button", {
+      name: "Archived",
+      exact: true,
+    });
+    await archiveTab.click();
+    await expect(cards).toHaveCount(2);
+    await expect(
+      cards.getByRole("heading", { name: "Archived Trainee" }),
+    ).toBeVisible();
+    await expect(cards.getByRole("link", { name: "View trainee" })).toHaveCount(
+      0,
+    );
+    await page.goto("./#/notifications");
+    await page
+      .getByRole("link", { name: "A trainee cancelled a coaching request." })
+      .click();
+    await expect(archiveTab).toHaveAttribute("aria-pressed", "true");
+    await expect(cards).toHaveCount(2);
+    await page
+      .getByRole("button", { name: "Connections", exact: true })
+      .click();
+    await expect(cards).toHaveCount(22);
+  });
+});
+
 test("cancels outgoing coaching requests from Connections and Find trainers", async ({
   page,
 }) => {

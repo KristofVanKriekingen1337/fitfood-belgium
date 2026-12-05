@@ -569,6 +569,7 @@ Relationship statuses:
 - Disconnected.
 
 The trainee can cancel their outgoing request while it is pending and send a new request later.
+Trainers see cancelled incoming requests in the Archived tab. A cancellation notification opens that tab.
 
 Either participant can disconnect.
 
@@ -617,6 +618,7 @@ The trainee list should display:
 Do not display extensive reporting information for every trainee simultaneously.
 
 Selecting a trainee opens a dedicated trainee detail page.
+Trainers can search their connections by display name or username.
 
 ### Trainee detail page
 

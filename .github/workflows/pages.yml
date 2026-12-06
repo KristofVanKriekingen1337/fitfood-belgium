@@ -64,3 +64,11 @@ jobs:
         id: deploy
         with:
           artifact_name: ${{ env.PAGES_ARTIFACT_NAME }}
+          timeout: "180000"
+      - name: Summarize Pages publishing failure
+        if: ${{ failure() && steps.deploy.outcome == 'failure' }}
+        run: |
+          {
+            echo '### GitHub Pages publishing failed'
+            echo 'The publish step requests cancellation if the deployment is still pending after three minutes, including when it stays in deployment_queued. The publish step log shows the final status and whether GitHub accepted cancellation.'
+          } >> "$GITHUB_STEP_SUMMARY"

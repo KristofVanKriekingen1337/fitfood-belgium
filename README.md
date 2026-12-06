@@ -26,6 +26,8 @@ In `.env.local`, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` to 
 
 Review the [release backlog](BACKLOG.md#implementation-status) before a public launch. The Pages workflow is manually triggered and requires validation to pass. Configure the `github-pages` environment with the hosted Supabase URL and publishable key. Set the exact public application entry as Supabase Auth's Site URL and include it in the redirect allowlist. Apply reviewed SQL migrations and deploy Edge Functions independently from Pages. Configure Google and Discord in Supabase before enabling their corresponding Vite flags.
 
+The Pages publishing step requests cancellation if the deployment is still pending after three minutes. The failed run includes a publishing summary and uses GitHub Actions notifications according to the operator's GitHub notification settings.
+
 Apply the coaching info and video feedback migration before deploying a Pages build that includes those screens. The migration adds protected tables and extends the existing personal data export.
 Apply the trainee roster and video notifications migration before deploying the My Trainees and notification screens.
 

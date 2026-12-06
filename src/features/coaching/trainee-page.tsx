@@ -18,6 +18,7 @@ import {
   saveNote,
 } from "./api";
 import type { PrivateNote } from "./api";
+import { SharedCoachingInfo } from "./coaching-info";
 
 export function TraineePage({ actor }: { actor: string }) {
   const { t } = useTranslation();
@@ -115,6 +116,12 @@ export function TraineePage({ actor }: { actor: string }) {
       <div className="actions">
         <Link
           className="button button-outline"
+          to={`/coaching?view=videos&connection=${id}`}
+        >
+          {t("coaching.videoFeedback")}
+        </Link>
+        <Link
+          className="button button-outline"
           to={"/coaching/" + id + "/progress"}
         >
           {t("reporting.title")}
@@ -126,6 +133,7 @@ export function TraineePage({ actor }: { actor: string }) {
           {t("reporting.body")}
         </Link>
       </div>
+      <SharedCoachingInfo actor={actor} relationship={id} trainee={subject} />
       {data.isPending && <Spinner />}
       {data.isError && (
         <div className="actions">

@@ -87,6 +87,31 @@ export function Select({
   );
 }
 
+export function Textarea({
+  label,
+  error,
+  ...props
+}: ComponentProps<"textarea"> & { label: string; error?: string }) {
+  const generatedId = useId();
+  const id = props.id ?? generatedId;
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <textarea
+        {...props}
+        id={id}
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? id + "-error" : undefined}
+      />
+      {error && (
+        <span id={id + "-error"} className="field-error">
+          {error}
+        </span>
+      )}
+    </div>
+  );
+}
+
 export function Notice({
   children,
   tone = "info",

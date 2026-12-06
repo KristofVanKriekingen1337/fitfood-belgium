@@ -594,6 +594,14 @@ Maintain a history of relationship status changes.
 
 Record who performed each relationship change.
 
+### Trainee coaching info and video feedback
+
+Trainees can save optional allergies and intolerances and other coaching information from Coaching before connecting to a trainer. The fields are private until the trainee shares them with a named active trainer. Trainers see the current values in the trainee overview. The trainee can stop sharing independently for each trainer. Disconnection ends access, and a new connection requires a new share.
+
+Coaching includes a Video feedback tab. A trainee can share multiple YouTube video links, each with a recording date, an optional opening comment and one named active trainer. The trainer can open the same thread from the trainee overview. FitFood stores the video identifier and conversation. Play the embedded video on demand and provide a YouTube link for playback outside FitFood. Explain at submission that anyone holding an Unlisted YouTube link can view and reshare it.
+
+Both participants can reply while the relationship is active. The trainee retains a read-only conversation after disconnecting and can remove a thread from FitFood. The stored conversation remains available to eligible participants if the video becomes unavailable. Video links and private content stay out of public views and notification previews.
+
 ## 14. Trainer dashboard
 
 Create a dedicated coaching dashboard containing:

@@ -5,6 +5,8 @@ import { Link, useSearchParams } from "react-router";
 import { Avatar, Button, Field, Notice, Spinner } from "@/shared/ui";
 import { changeCoaching, connections, directory, requestCoaching } from "./api";
 import type { Relationship } from "./api";
+import { FeedbackError, MyCoachingInfo } from "./coaching-info";
+import { VideoFeedback } from "./video-feedback";
 
 type Action =
   | { request: string }
@@ -26,9 +28,11 @@ function isArchived(row: Relationship) {
 export function CoachingPage({
   id,
   trainer,
+  timezone,
 }: {
   id: string;
   trainer: boolean;
+  timezone: string;
 }) {
   const { t } = useTranslation();
   const client = useQueryClient();
@@ -39,11 +43,17 @@ export function CoachingPage({
   const [offset, setOffset] = useState(0);
   const [disconnect, setDisconnect] = useState("");
   const key = ["connections", id];
-  const relatives = useQuery({ queryKey: key, queryFn: connections });
+  const relatives = useQuery({
+    queryKey: key,
+    queryFn: connections,
+    refetchInterval: 30000,
+  });
   const archived = relatives.data?.filter(isArchived) ?? [];
   const requested = params.get("view");
   const view =
-    requested === "directory" || requested === "archived"
+    requested === "directory" ||
+    requested === "archived" ||
+    requested === "videos"
       ? requested
       : "connections";
   const term = trainer ? normalizeSearch(connectionSearch) : "";
@@ -72,6 +82,16 @@ export function CoachingPage({
       if ("status" in action && action.status === "disconnected") {
         client.removeQueries({ queryKey: ["coaching-data", id, action.id] });
         client.removeQueries({ queryKey: ["coaching-member", id, action.id] });
+        client.removeQueries({
+          queryKey: ["shared-coaching-info", id, action.id],
+        });
+        await client.invalidateQueries({ queryKey: ["coaching-videos", id] });
+        await client.invalidateQueries({
+          queryKey: ["coaching-video-replies", id],
+        });
+        await client.invalidateQueries({
+          queryKey: ["coaching-info-shares", id],
+        });
       }
       await client.invalidateQueries({ queryKey: key });
     },
@@ -122,12 +142,31 @@ export function CoachingPage({
         </Button>
         <Button
           variant="outline"
+          aria-pressed={view === "videos"}
+          onClick={() => setParams({ view: "videos" }, { replace: true })}
+        >
+          {t("coaching.videoFeedback")}
+        </Button>
+        <Button
+          variant="outline"
           aria-pressed={view === "archived"}
           onClick={() => setParams({ view: "archived" }, { replace: true })}
         >
           {t("coaching.archived")}
         </Button>
       </div>
+      {view === "connections" && (
+        <MyCoachingInfo actor={id} connections={relatives.data ?? []} />
+      )}
+      {view === "videos" && relatives.isSuccess && (
+        <VideoFeedback
+          key={params.get("connection") ?? ""}
+          actor={id}
+          connections={relatives.data}
+          relationship={params.get("connection") ?? ""}
+          timezone={timezone}
+        />
+      )}
       {view === "connections" && trainer && (
         <div className="search-bar">
           <Field
@@ -160,21 +199,15 @@ export function CoachingPage({
         </form>
       )}
       {query.isPending && <Spinner />}
-      {query.isError && (
-        <div className="actions">
-          <Notice tone="error">{t("common.error")}</Notice>
-          <Button variant="outline" onClick={() => void query.refetch()}>
-            {t("common.retry")}
-          </Button>
-        </div>
-      )}
+      {query.isError && <FeedbackError retry={() => void query.refetch()} />}
       {mutation.isError && <Notice tone="error">{t("common.error")}</Notice>}
       {mutation.isSuccess &&
         "status" in mutation.variables &&
         mutation.variables.status === "cancelled" && (
           <Notice>{t("coaching.requestCancelled")}</Notice>
         )}
-      {query.isSuccess &&
+      {view !== "videos" &&
+        query.isSuccess &&
         (view === "directory"
           ? query.data.length === 0
           : visibleConnections.length === 0) && (
@@ -241,7 +274,7 @@ export function CoachingPage({
             </Button>
           </div>
         )}
-      {view !== "directory" &&
+      {(view === "connections" || view === "archived") &&
         visibleConnections.map((row) => {
           const myTrainee = row.trainer_id === id;
           return (

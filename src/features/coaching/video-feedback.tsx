@@ -394,6 +394,7 @@ export function VideoFeedback({
   function showAll() {
     const next = new URLSearchParams(params);
     next.delete("video");
+    if (relationship) next.set("tab", "videos");
     setParams(next, { replace: true });
   }
 

@@ -128,7 +128,10 @@ export function CoachingPage({
   const legacyVideoRelationship = z.uuid().safeParse(params.get("connection"));
   if (trainer && view === "videos" && legacyVideoRelationship.success) {
     return (
-      <Navigate to={`/my-trainees/${legacyVideoRelationship.data}`} replace />
+      <Navigate
+        to={`/my-trainees/${legacyVideoRelationship.data}?tab=videos`}
+        replace
+      />
     );
   }
 

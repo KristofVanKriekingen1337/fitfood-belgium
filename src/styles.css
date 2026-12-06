@@ -170,6 +170,16 @@ legend {
 .field textarea {
   resize: vertical;
 }
+.coaching-text :is(p, dd) {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.coaching-video-player {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: 0.55rem;
+}
 .field [aria-invalid="true"] {
   border-color: var(--error);
 }

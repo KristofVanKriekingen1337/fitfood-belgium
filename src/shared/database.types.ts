@@ -12,6 +12,11 @@ import type {
   Relationship,
   TrainerListing,
 } from "@/features/coaching/api";
+import type {
+  CoachingInfo,
+  CoachingVideo,
+  VideoReply,
+} from "@/features/coaching/feedback-api";
 import type { Achievement, Goal } from "@/features/engagement/api";
 import type { FoodReport, FoodSearch } from "@/features/food/api";
 import type {
@@ -94,6 +99,37 @@ export type Database = {
       training_programs: Table<Program>;
       workouts: Table<Workout>;
       private_coaching_notes: Table<PrivateNote>;
+      trainer_relationships: Table<
+        Pick<
+          Relationship,
+          "id" | "trainee_id" | "trainer_id" | "status" | "updated_at"
+        > & { created_at: string }
+      >;
+      trainee_coaching_info: Table<CoachingInfo>;
+      trainee_coaching_info_shares: Table<{ relationship_id: string }>;
+      coaching_videos: {
+        Row: CoachingVideo;
+        Insert: Pick<
+          CoachingVideo,
+          "relationship_id" | "youtube_id" | "recorded_on"
+        > & { caption?: string };
+        Update: never;
+        Relationships: [
+          {
+            foreignKeyName: "coaching_videos_relationship_id_fkey";
+            columns: ["relationship_id"];
+            isOneToOne: false;
+            referencedRelation: "trainer_relationships";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      coaching_video_comments: {
+        Row: VideoReply;
+        Insert: Pick<VideoReply, "video_id" | "body">;
+        Update: never;
+        Relationships: [];
+      };
       notifications: Table<Notification>;
       body_measurements: Table<BodyMeasurement>;
       goals: Table<Goal>;

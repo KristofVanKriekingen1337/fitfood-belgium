@@ -232,7 +232,13 @@ function SignedIn({ id, onLogout }: { id: string; onLogout: () => void }) {
           />
           <Route
             path="coaching"
-            element={<CoachingPage id={id} trainer={account.data.trainer} />}
+            element={
+              <CoachingPage
+                id={id}
+                trainer={account.data.trainer}
+                timezone={profile.data.timezone}
+              />
+            }
           />
           {account.data.trainer && (
             <Route path="coaching/:id" element={<TraineePage actor={id} />} />

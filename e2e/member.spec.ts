@@ -96,6 +96,10 @@ test.beforeEach(async ({ page, admin, trainer, language }) => {
       });
       return;
     }
+    if (url.pathname === "/rest/v1/trainee_coaching_info") {
+      await route.fulfill({ headers, json: null });
+      return;
+    }
     if (request.method() === "HEAD") {
       await route.fulfill({
         status: 200,
@@ -117,6 +121,164 @@ test.beforeEach(async ({ page, admin, trainer, language }) => {
         language === "nl" ? "Welkom, Test Athlete." : "Welcome, Test Athlete.",
     }),
   ).toBeVisible();
+});
+
+test("shares private coaching info and a dated YouTube thread with a selected trainer", async ({
+  page,
+}) => {
+  const trainerId = "45000000-0000-4000-8000-000000000022";
+  const relationId = "45000000-0000-4000-8000-000000000023";
+  const otherRelation = "45000000-0000-4000-8000-000000000024";
+  let info: { owner_id: string; allergies: string; notes: string } | null =
+    null;
+  let shared = false;
+  const videos: object[] = [];
+  const replies: object[] = [];
+  await page.route(
+    /127\.0\.0\.1:54321\/rest\/v1\/(?:rpc\/coaching_connections|trainee_coaching_info(?:_shares)?|coaching_video(?:s|_comments))(?:\?|$)/,
+    async (route) => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname;
+      const headers = {
+        "access-control-allow-origin": "*",
+        "access-control-allow-headers": "*",
+        "access-control-allow-methods": "GET,POST,DELETE,OPTIONS",
+      };
+      if (request.method() === "OPTIONS")
+        return route.fulfill({ status: 204, headers });
+      let data: unknown;
+      if (path.endsWith("coaching_connections")) {
+        data = [
+          {
+            id: relationId,
+            trainee_id: member,
+            trainer_id: trainerId,
+            status: "accepted",
+            username: "coach_river",
+            display_name: "Coach River",
+            avatar: "bolt",
+          },
+          {
+            id: otherRelation,
+            trainee_id: member,
+            trainer_id: "45000000-0000-4000-8000-000000000025",
+            status: "accepted",
+            username: "coach_sky",
+            display_name: "Coach Sky",
+            avatar: "bolt",
+          },
+        ];
+      } else if (path.endsWith("trainee_coaching_info")) {
+        if (request.method() === "POST") info = request.postDataJSON();
+        data = info;
+      } else if (path.endsWith("trainee_coaching_info_shares")) {
+        if (request.method() === "POST") {
+          expect(request.postDataJSON()).toEqual({
+            relationship_id: relationId,
+          });
+          shared = true;
+        } else if (request.method() === "DELETE") {
+          shared = false;
+        }
+        data = shared ? [{ relationship_id: relationId }] : [];
+      } else if (path.endsWith("coaching_videos")) {
+        if (request.method() === "POST") {
+          expect(request.postDataJSON()).toEqual({
+            relationship_id: relationId,
+            youtube_id: "abcdefghijk",
+            recorded_on: "2026-03-04",
+            caption: "Check my squat depth",
+          });
+          videos.push({
+            ...request.postDataJSON(),
+            id: "video-1",
+            created_at: "2026-03-05T12:00:00Z",
+            trainer_relationships: { trainee_id: member, status: "accepted" },
+          });
+          replies.push({
+            id: "reply-1",
+            video_id: "video-1",
+            author_id: trainerId,
+            body: "Try slowing down",
+            created_at: "2026-03-05T12:10:00Z",
+          });
+        }
+        data = videos;
+      } else {
+        if (request.method() === "POST") {
+          expect(request.postDataJSON()).toEqual({
+            video_id: "video-1",
+            body: "I will try that",
+          });
+          replies.unshift({
+            ...request.postDataJSON(),
+            id: "reply-2",
+            author_id: member,
+            created_at: "2026-03-05T12:20:00Z",
+          });
+        }
+        data = replies;
+      }
+      await route.fulfill({ headers, json: data });
+    },
+  );
+  await page.route("https://www.youtube-nocookie.com/**", (route) =>
+    route.fulfill({ body: "Video player", contentType: "text/plain" }),
+  );
+
+  await page.goto("./#/coaching");
+  await page.getByLabel("Allergies and intolerances").fill("Sesame");
+  await page
+    .getByLabel("Other things my trainer should know")
+    .fill("Short sessions work best");
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await expect(page.getByText("Coaching info saved.")).toBeVisible();
+  expect(shared).toBe(false);
+  await page
+    .getByRole("button", { name: /share coaching info · Coach River/i })
+    .click();
+  await expect(
+    page.getByRole("button", {
+      name: /stop sharing coaching info · Coach River/i,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /share coaching info · Coach Sky/i }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: /stop sharing coaching info · Coach River/i })
+    .click();
+  await expect(
+    page.getByRole("button", { name: /share coaching info · Coach River/i }),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Video feedback" }).focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Add video" }).click();
+  await page.getByLabel("Trainer", { exact: true }).selectOption(relationId);
+  await page
+    .getByLabel("YouTube link")
+    .fill("https://youtu.be/abcdefghijk?si=example");
+  await page.getByLabel("Recording date").fill("2026-03-04");
+  await page
+    .getByLabel("Comment for your trainer (optional)")
+    .fill("Check my squat depth");
+  await page.getByRole("button", { name: "Share video" }).click();
+  await expect(page.getByText("Shared with Coach River")).toBeVisible();
+  await page.getByRole("button", { name: "Open video and replies" }).click();
+  await expect(page.getByText("Try slowing down")).toBeVisible();
+  await expect(page.locator("iframe")).toHaveCount(0);
+  await page.getByRole("button", { name: "Play embedded video" }).click();
+  await expect(page.locator("iframe")).toHaveAttribute(
+    "src",
+    "https://www.youtube-nocookie.com/embed/abcdefghijk?autoplay=1",
+  );
+  await page.getByLabel("Write a reply").fill("I will try that");
+  await page.getByRole("button", { name: "Send reply" }).click();
+  await expect(page.getByText("I will try that")).toBeVisible();
+  await expect(
+    new AxeBuilder({ page }).disableRules(["frame-tested"]).analyze(),
+  ).resolves.toMatchObject({ violations: [] });
 });
 
 test("signs in, navigates the member dashboard and loads a dated diary link", async ({
@@ -447,6 +609,17 @@ test.describe("coached trainee progress", () => {
                 ]
               : [],
           );
+        case "/rest/v1/trainee_coaching_info":
+          return reply(
+            url.searchParams.get("owner_id") === "eq." + trainee
+              ? { owner_id: trainee, allergies: "Sesame", notes: "" }
+              : null,
+          );
+        case "/rest/v1/coaching_videos":
+          expect(url.searchParams.get("relationship_id")).toBe(
+            "eq." + relation,
+          );
+          return reply([]);
         case "/rest/v1/rpc/nutrition_daily":
           expect(request.postDataJSON().p_subject).toBe(trainee);
           return reply([{ day, actual: 1800, target: 2000, partial: false }]);
@@ -525,6 +698,19 @@ test.describe("coached trainee progress", () => {
     await expect(
       page.getByRole("heading", { name: "Test Trainee" }),
     ).toBeVisible();
+    await expect(
+      page
+        .getByRole("region", { name: "Shared by the trainee" })
+        .getByText("Sesame"),
+    ).toBeVisible();
+    await page.getByRole("link", { name: "Video feedback" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Video feedback for Test Trainee" }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("There are no shared videos yet."),
+    ).toBeVisible();
+    await page.goto("./#/coaching/" + relation);
     await page
       .locator("main")
       .getByRole("link", { name: "Progress", exact: true })

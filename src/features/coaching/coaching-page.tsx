@@ -19,8 +19,8 @@ function normalizeSearch(value: string) {
     .toLowerCase();
 }
 
-function isArchived(row: Relationship, actor: string) {
-  return row.trainer_id === actor && row.status === "cancelled";
+function isArchived(row: Relationship) {
+  return row.status === "cancelled";
 }
 
 export function CoachingPage({
@@ -40,11 +40,10 @@ export function CoachingPage({
   const [disconnect, setDisconnect] = useState("");
   const key = ["connections", id];
   const relatives = useQuery({ queryKey: key, queryFn: connections });
-  const archived = relatives.data?.filter((row) => isArchived(row, id)) ?? [];
-  const canViewArchive = trainer || archived.length > 0;
+  const archived = relatives.data?.filter(isArchived) ?? [];
   const requested = params.get("view");
   const view =
-    requested === "directory" || (requested === "archived" && canViewArchive)
+    requested === "directory" || requested === "archived"
       ? requested
       : "connections";
   const term = trainer ? normalizeSearch(connectionSearch) : "";
@@ -53,7 +52,7 @@ export function CoachingPage({
       ? archived
       : (relatives.data?.filter(
           (row) =>
-            !isArchived(row, id) &&
+            !isArchived(row) &&
             (!term ||
               normalizeSearch(row.display_name).includes(term) ||
               normalizeSearch(row.username).includes(term)),
@@ -121,15 +120,13 @@ export function CoachingPage({
         >
           {t("coaching.directory")}
         </Button>
-        {canViewArchive && (
-          <Button
-            variant="outline"
-            aria-pressed={view === "archived"}
-            onClick={() => setParams({ view: "archived" }, { replace: true })}
-          >
-            {t("coaching.archived")}
-          </Button>
-        )}
+        <Button
+          variant="outline"
+          aria-pressed={view === "archived"}
+          onClick={() => setParams({ view: "archived" }, { replace: true })}
+        >
+          {t("coaching.archived")}
+        </Button>
       </div>
       {view === "connections" && trainer && (
         <div className="search-bar">

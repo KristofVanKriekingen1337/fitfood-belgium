@@ -687,7 +687,7 @@ test.describe("trainer connections", () => {
   });
 });
 
-test("cancels outgoing coaching requests from Connections and Find trainers", async ({
+test("archives outgoing requests cancelled from Connections and Find trainers", async ({
   page,
 }) => {
   const trainer = "45000000-0000-4000-8000-000000000051";
@@ -746,22 +746,33 @@ test("cancels outgoing coaching requests from Connections and Find trainers", as
     }
   });
 
-  await page.goto("./#/coaching");
+  await page.goto("./#/coaching?view=archived");
+  const archive = page.getByRole("button", { name: "Archived", exact: true });
+  const connections = page.getByRole("button", {
+    name: "Connections",
+    exact: true,
+  });
   const find = page.getByRole("button", { name: "Find trainers" });
   const request = page.getByRole("button", { name: "Request coaching" });
   const cancel = page.getByRole("button", { name: "Cancel request" });
   const success = page
     .getByRole("status")
     .filter({ hasText: "Coaching request cancelled." });
+  const cards = page.getByRole("article").filter({ hasText: displayName });
+  await expect(archive).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("No cancelled requests.")).toBeVisible();
   await find.click();
   await request.click();
   await expect(cancel).toBeVisible();
-  await page.getByRole("button", { name: "Connections", exact: true }).click();
+  await connections.click();
   await expect(page.getByRole("button", { name: "Disconnect" })).toHaveCount(0);
   await cancel.focus();
   await page.keyboard.press("Enter");
   await expect(success).toBeVisible();
-  await expect(page.getByRole("article")).toContainText("Cancelled");
+  await expect(cards).toHaveCount(0);
+  await expect(cancel).toHaveCount(0);
+  await archive.click();
+  await expect(cards).toContainText("Trainer · Cancelled");
   await expect(cancel).toHaveCount(0);
   await find.click();
   await request.click();
@@ -769,6 +780,10 @@ test("cancels outgoing coaching requests from Connections and Find trainers", as
   await expect(request).toBeEnabled();
   await expect(success).toBeVisible();
   expect(new Set(cancelled).size).toBe(2);
+  await connections.click();
+  await expect(cards).toHaveCount(0);
+  await page.goto("./#/coaching?view=archived");
+  await expect(cards).toHaveCount(2);
 });
 
 test("creates and edits goals using only a title, description and deadline", async ({

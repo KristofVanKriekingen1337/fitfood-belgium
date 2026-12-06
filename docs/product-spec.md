@@ -437,7 +437,7 @@ A trainee can:
 - Create meals.
 - Manage daily habits.
 - Create training programs.
-- Create private custom exercises.
+- Browse and use the exercise catalog and existing personal exercises.
 - Execute workouts.
 - Log workout performance.
 - Track body measurements.
@@ -1459,13 +1459,13 @@ Administrators and approved trainers can manage global exercises.
 
 ## 27. Custom exercises
 
-Users can create private custom exercises.
+Active trainers and administrators can create, edit and archive their own private exercises and global catalog exercises. Trainees can browse and use global exercises and their existing private exercises. The Exercises page directs trainees to ask a trainer or administrator to add missing exercises.
 
 Custom exercises must not automatically become available to the global community.
 
 Connected trainers can access custom exercises belonging to their trainees.
 
-Allow users to define:
+Allow trainers and administrators to define:
 
 - Exercise name.
 - Category.
@@ -1474,8 +1474,6 @@ Allow users to define:
 - Instructions.
 - Supported measurement fields.
 - Default rest duration.
-
-Allow editing and archiving custom exercises.
 
 Preserve historical workout records when custom exercises are modified or archived.
 
@@ -1525,7 +1523,7 @@ Supported measurement types include:
 | Wall balls | Repetitions, weight |
 | Resistance band exercise | Repetitions, band |
 
-Custom exercises must allow users to select applicable measurement fields.
+Trainers and administrators must be able to select applicable measurement fields when managing custom exercises.
 
 The workout interface must dynamically display the appropriate fields.
 
@@ -2671,11 +2669,10 @@ Do not require approval of every newly created food.
 
 ### Exercise management
 
+Allow active trainers and administrators to create, edit and archive global exercises.
+
 Allow administrators to:
 
-- Create global exercises.
-- Edit global exercises.
-- Archive global exercises.
 - Manage exercise categories.
 - Manage muscle groups.
 - Manage equipment.

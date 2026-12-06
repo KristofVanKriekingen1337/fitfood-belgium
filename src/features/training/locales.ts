@@ -1,7 +1,8 @@
 export const trainingEn = {
   exercises: "Exercises",
-  exercisesText:
-    "Browse the exercise catalog or create an exercise for yourself.",
+  exercisesText: "Browse the exercise catalog.",
+  missingExercise:
+    "If an exercise is missing, ask a trainer or administrator to add it.",
   customExercise: "Create exercise",
   editExercise: "Edit exercise",
   noExercises: "No exercises found.",
@@ -92,8 +93,9 @@ export const trainingEn = {
 
 export const trainingNl: typeof trainingEn = {
   exercises: "Oefeningen",
-  exercisesText:
-    "Bekijk de oefeningencatalogus of maak een eigen oefening aan.",
+  exercisesText: "Bekijk de oefeningencatalogus.",
+  missingExercise:
+    "Ontbreekt er een oefening? Vraag een trainer of beheerder om ze toe te voegen.",
   customExercise: "Oefening aanmaken",
   editExercise: "Oefening bewerken",
   noExercises: "Geen oefeningen gevonden.",

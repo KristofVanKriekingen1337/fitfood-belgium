@@ -217,7 +217,7 @@ function SignedIn({ id, onLogout }: { id: string; onLogout: () => void }) {
             element={
               <ExercisesPage
                 id={id}
-                canPublish={account.data.admin || account.data.trainer}
+                canManage={account.data.admin || account.data.trainer}
               />
             }
           />

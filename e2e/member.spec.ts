@@ -5,14 +5,20 @@ import type { GoalSummary } from "../src/features/engagement/api";
 import type { FoodInput } from "../src/features/food/model";
 import type { DiaryDraft } from "../src/features/nutrition/model";
 import type { BodyMeasurement } from "../src/features/reporting/api";
+import type { Exercise } from "../src/features/training/model";
 
 const member = "45000000-0000-4000-8000-000000000001";
-const test = base.extend<{ admin: boolean; trainer: boolean }>({
+const test = base.extend<{
+  admin: boolean;
+  trainer: boolean;
+  language: "en" | "nl";
+}>({
   admin: [false, { option: true }],
   trainer: [false, { option: true }],
+  language: ["en", { option: true }],
 });
 
-test.beforeEach(async ({ page, admin, trainer }) => {
+test.beforeEach(async ({ page, admin, trainer, language }) => {
   const enc = (value: object) =>
     Buffer.from(JSON.stringify(value)).toString("base64url");
   const user = {
@@ -82,7 +88,7 @@ test.beforeEach(async ({ page, admin, trainer }) => {
           username: "fixture_member",
           display_name: "Test Athlete",
           avatar: "bolt",
-          language: "en",
+          language,
           timezone: "Europe/Brussels",
           units: "metric",
           hidden_menu_items: [],
@@ -106,7 +112,10 @@ test.beforeEach(async ({ page, admin, trainer }) => {
     .fill("example-test-password");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(
-    page.getByRole("heading", { name: "Welcome, Test Athlete." }),
+    page.getByRole("heading", {
+      name:
+        language === "nl" ? "Welkom, Test Athlete." : "Welcome, Test Athlete.",
+    }),
   ).toBeVisible();
 });
 
@@ -141,6 +150,94 @@ test("signs in, navigates the member dashboard and loads a dated diary link", as
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
     .analyze();
   expect(result.violations).toEqual([]);
+});
+
+test.describe("exercise catalog permissions", () => {
+  test.beforeEach(async ({ page }) => {
+    const legacy: Exercise = {
+      id: "45000000-0000-4000-8000-000000000081",
+      owner_id: member,
+      name_en: "Personal squat",
+      name_nl: "Persoonlijke squat",
+      category: "strength",
+      fields: ["reps"],
+      rest_seconds: 90,
+      muscle_groups: [],
+      equipment: [],
+      instructions: "Keep your balance.",
+      archived_at: null,
+      created_at: "2026-01-01T00:00:00Z",
+    };
+    await page.route("**/rest/v1/exercises?**", (route) =>
+      route.fulfill({
+        headers: { "access-control-allow-origin": "*" },
+        json: [legacy],
+      }),
+    );
+    await page.goto("./#/exercises");
+  });
+
+  test("lets trainees browse legacy exercises and shows who can add missing ones", async ({
+    page,
+  }) => {
+    await expect(
+      page.getByText(
+        "If an exercise is missing, ask a trainer or administrator to add it.",
+      ),
+    ).toBeVisible();
+    const exercise = page.getByRole("button", { name: "Personal squat" });
+    await exercise.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("Keep your balance.")).toBeVisible();
+    for (const name of ["Create exercise", "Edit", "Archive"]) {
+      await expect(page.getByRole("button", { name, exact: true })).toHaveCount(
+        0,
+      );
+    }
+    const result = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+      .analyze();
+    expect(result.violations).toEqual([]);
+  });
+
+  test.describe("Dutch trainee", () => {
+    test.use({ language: "nl" });
+
+    test("shows the missing exercise guidance in Dutch", async ({ page }) => {
+      await expect(
+        page.getByText(
+          "Ontbreekt er een oefening? Vraag een trainer of beheerder om ze toe te voegen.",
+        ),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Persoonlijke squat" }),
+      ).toBeVisible();
+    });
+  });
+
+  for (const role of ["trainer", "admin"] as const) {
+    test.describe(role, () => {
+      test.use({ [role]: true });
+
+      test("offers create, edit and archive controls", async ({ page }) => {
+        await page.getByRole("button", { name: "Create exercise" }).click();
+        await expect(
+          page.getByRole("checkbox", { name: "Add to the global catalog" }),
+        ).toBeVisible();
+        await page.getByRole("button", { name: "Cancel", exact: true }).click();
+        await page.getByRole("button", { name: "Personal squat" }).click();
+        await page.getByRole("button", { name: "Edit", exact: true }).click();
+        await expect(
+          page.getByRole("heading", { name: "Edit exercise" }),
+        ).toBeVisible();
+        await page.getByRole("button", { name: "Cancel", exact: true }).click();
+        await page
+          .getByRole("button", { name: "Archive", exact: true })
+          .click();
+        await expect(page.getByText("Archive this item?")).toBeVisible();
+      });
+    });
+  }
 });
 
 test("saves and restores optional menu links from Profile", async ({

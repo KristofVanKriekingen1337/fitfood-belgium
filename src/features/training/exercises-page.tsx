@@ -10,10 +10,10 @@ import type { Exercise, ExerciseInput, Measurement } from "./model";
 
 export function ExercisesPage({
   id,
-  canPublish,
+  canManage,
 }: {
   id: string;
-  canPublish: boolean;
+  canManage: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const client = useQueryClient();
@@ -33,26 +33,31 @@ export function ExercisesPage({
   });
   const current = editor === "new" ? undefined : editor;
   const canEdit =
-    picked &&
-    (picked.owner_id === id || (picked.owner_id === null && canPublish));
+    canManage && picked && (picked.owner_id === id || picked.owner_id === null);
   return (
     <div className="page-stack">
       <header className="heading-actions page-heading">
         <div>
           <h1>{t("training.exercises")}</h1>
-          <p>{t("training.exercisesText")}</p>
+          <p>
+            {t(
+              canManage ? "training.exercisesText" : "training.missingExercise",
+            )}
+          </p>
         </div>
-        <Button
-          onClick={() => {
-            setInvalid(false);
-            setEditor("new");
-          }}
-        >
-          <Plus size={19} aria-hidden="true" />
-          {t("training.customExercise")}
-        </Button>
+        {canManage && (
+          <Button
+            onClick={() => {
+              setInvalid(false);
+              setEditor("new");
+            }}
+          >
+            <Plus size={19} aria-hidden="true" />
+            {t("training.customExercise")}
+          </Button>
+        )}
       </header>
-      {editor && (
+      {canManage && editor && (
         <form
           className="panel form-panel form-stack"
           key={editor === "new" ? "new" : editor.id}
@@ -172,7 +177,7 @@ export function ExercisesPage({
               ))}
             </div>
           </fieldset>
-          {!current && canPublish && (
+          {!current && (
             <label className="check-label">
               <input type="checkbox" name="global" />
               {t("training.global")}

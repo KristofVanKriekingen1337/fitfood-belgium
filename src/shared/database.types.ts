@@ -10,6 +10,7 @@ import type {
   Notification,
   PrivateNote,
   Relationship,
+  RosterTrainee,
   TrainerListing,
 } from "@/features/coaching/api";
 import type {
@@ -130,7 +131,20 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
-      notifications: Table<Notification>;
+      notifications: {
+        Row: Notification;
+        Insert: never;
+        Update: Pick<Notification, "read_at">;
+        Relationships: [
+          {
+            foreignKeyName: "notifications_coaching_video_id_fkey";
+            columns: ["coaching_video_id"];
+            isOneToOne: false;
+            referencedRelation: "coaching_videos";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       body_measurements: Table<BodyMeasurement>;
       goals: Table<Goal>;
     };
@@ -254,6 +268,7 @@ export type Database = {
         TrainerListing[]
       >;
       coaching_connections: Rpc<Record<never, never>, Relationship[]>;
+      my_trainees: Rpc<{ p_search: string; p_offset: number }, RosterTrainee[]>;
       request_coaching: Rpc<{ p_trainer: string }, string>;
       change_coaching: Rpc<{ p_relation: string; p_status: string }>;
       coaching_profile: Rpc<{ p_relation: string }, CoachingMember[]>;

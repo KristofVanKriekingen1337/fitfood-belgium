@@ -53,6 +53,35 @@ afterAll(async () => {
   await db?.close();
 });
 
+it("lists only an active trainer’s accepted trainees and supports accented names and pagination", async () => {
+  await db.exec("reset role");
+  await db.query(
+    "update public.profiles set display_name = 'Élodie Test' where user_id = $1",
+    [trainee],
+  );
+  const search = "select id, display_name from public.my_trainees($1, $2)";
+  await actor(db, trainee);
+  expect((await db.query(search, ["", 0])).rows).toEqual([]);
+  await actor(db, trainer);
+  expect((await db.query(search, ["elodie", 0])).rows).toEqual([
+    { id: relation, display_name: "Élodie Test" },
+  ]);
+  expect((await db.query(search, ["@trainee", 0])).rows).toEqual([
+    { id: relation, display_name: "Élodie Test" },
+  ]);
+  expect((await db.query(search, ["elodie", 1])).rows).toEqual([]);
+  await actor(db, otherTrainer);
+  expect((await db.query(search, ["", 0])).rows).toEqual([
+    { id: otherRelation, display_name: "Élodie Test" },
+  ]);
+  await actor(db, pendingTrainer);
+  expect((await db.query(search, ["", 0])).rows).toEqual([]);
+  await actor(db);
+  await expect(db.query(search, ["", 0])).rejects.toMatchObject({
+    code: "42501",
+  });
+});
+
 it("keeps coaching info private until individually shared and lets the owner withdraw access", async () => {
   await actor(db, trainee);
   const save =
@@ -119,6 +148,8 @@ it("limits each video and conversation to its participants and ends trainer acce
   const reply =
     "insert into public.coaching_video_comments (video_id, body) values ($1, $2) returning author_id";
   const youtube = "abcdefghijk";
+  const notifications =
+    "select event, coaching_video_id, related_id from public.notifications where coaching_video_id = $1 order by created_at, id";
   await actor(db, trainee);
   await expect(
     db.query(share, [pendingRelation, youtube]),
@@ -131,11 +162,13 @@ it("limits each video and conversation to its participants and ends trainer acce
   const [second] = (await db.query<{ id: string }>(share, [relation, youtube]))
     .rows;
   expect(second?.id).not.toBe(video?.id);
+  expect((await db.query(notifications, [video!.id])).rows).toEqual([]);
   await db.query(
     "insert into public.trainee_coaching_info_shares values ($1)",
     [relation],
   );
   await actor(db, otherTrainer);
+  expect((await db.query(notifications, [video!.id])).rows).toEqual([]);
   expect(
     (await db.query("select id from public.coaching_videos")).rows,
   ).toEqual([]);
@@ -143,6 +176,19 @@ it("limits each video and conversation to its participants and ends trainer acce
     db.query(reply, [video!.id, "Should not be visible"]),
   ).rejects.toMatchObject({ code: "42501" });
   await actor(db, trainer);
+  expect((await db.query(notifications, [video!.id])).rows).toEqual([
+    {
+      event: "coaching_video_requested",
+      coaching_video_id: video!.id,
+      related_id: null,
+    },
+  ]);
+  await expect(
+    db.query(
+      "insert into public.notifications (owner_id, event, coaching_video_id) values ($1, 'coaching_video_replied', $2)",
+      [trainer, video!.id],
+    ),
+  ).rejects.toMatchObject({ code: "42501" });
   expect(
     (await db.query("select id from public.coaching_videos")).rows,
   ).toHaveLength(2);
@@ -161,6 +207,7 @@ it("limits each video and conversation to its participants and ends trainer acce
   expect(
     (await db.query(reply, [video!.id, "Try a slower descent"])).rows,
   ).toEqual([{ author_id: trainer }]);
+  expect((await db.query(notifications, [video!.id])).rows).toHaveLength(1);
   expect(
     (
       await db.query(
@@ -184,6 +231,10 @@ it("limits each video and conversation to its participants and ends trainer acce
     [trainer],
   );
   await actor(db, trainer);
+  expect((await db.query(notifications, [video!.id])).rows).toEqual([]);
+  expect((await db.query("select id from public.my_trainees()")).rows).toEqual(
+    [],
+  );
   expect(
     (await db.query("select id from public.coaching_videos")).rows,
   ).toEqual([]);
@@ -196,16 +247,42 @@ it("limits each video and conversation to its participants and ends trainer acce
     [trainer],
   );
   await actor(db, trainee);
+  expect((await db.query(notifications, [video!.id])).rows).toEqual([
+    {
+      event: "coaching_video_replied",
+      coaching_video_id: video!.id,
+      related_id: null,
+    },
+  ]);
   expect((await db.query(reply, [video!.id, "I will try that"])).rows).toEqual([
     { author_id: trainee },
   ]);
+  await actor(db, trainer);
+  expect((await db.query(notifications, [video!.id])).rows).toEqual([
+    {
+      event: "coaching_video_requested",
+      coaching_video_id: video!.id,
+      related_id: null,
+    },
+    {
+      event: "coaching_video_replied",
+      coaching_video_id: video!.id,
+      related_id: null,
+    },
+  ]);
+  await actor(db, trainee);
   await db.query("select public.change_coaching($1, 'disconnected')", [
     relation,
   ]);
+  expect((await db.query(notifications, [video!.id])).rows).toEqual([]);
   await expect(
     db.query(reply, [video!.id, "Connection ended"]),
   ).rejects.toMatchObject({ code: "42501" });
   await actor(db, trainer);
+  expect((await db.query(notifications, [video!.id])).rows).toEqual([]);
+  expect((await db.query("select id from public.my_trainees()")).rows).toEqual(
+    [],
+  );
   expect(
     (await db.query("select id from public.coaching_videos")).rows,
   ).toEqual([]);
@@ -244,4 +321,6 @@ it("limits each video and conversation to its participants and ends trainer acce
       )
     ).rows,
   ).toEqual([]);
+  await db.exec("reset role");
+  expect((await db.query(notifications, [video!.id])).rows).toEqual([]);
 });

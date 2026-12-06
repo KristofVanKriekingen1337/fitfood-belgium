@@ -150,10 +150,10 @@ function WorkoutLog({
           </p>
         </div>
         <Link
-          to={coaching ? "/coaching/" + coaching : "/workouts"}
+          to={coaching ? "/my-trainees/" + coaching : "/workouts"}
           className="button button-outline"
         >
-          {t(coaching ? "coaching.view" : "training.workouts")}
+          {t(coaching ? "coaching.traineeOverview" : "training.workouts")}
         </Link>
       </header>
       <div className="panel form-stack">

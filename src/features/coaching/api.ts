@@ -23,6 +23,10 @@ export type Relationship = {
   avatar: AvatarName;
   updated_at: string;
 };
+export type RosterTrainee = Pick<
+  Relationship,
+  "id" | "username" | "display_name" | "avatar"
+>;
 export type PrivateNote = {
   id: string;
   relationship_id: string;
@@ -34,6 +38,7 @@ export type Notification = {
   id: string;
   owner_id: string;
   related_id: string | null;
+  coaching_video_id: string | null;
   created_at: string;
   read_at: string | null;
   event:
@@ -48,7 +53,9 @@ export type Notification = {
     | "trainer_applied"
     | "program_assigned"
     | "trainer_diary_changed"
-    | "trainer_targets_changed";
+    | "trainer_targets_changed"
+    | "coaching_video_requested"
+    | "coaching_video_replied";
 };
 
 export async function directory(search: string, offset: number) {
@@ -64,6 +71,16 @@ export async function directory(search: string, offset: number) {
 
 export async function connections() {
   return (await result(backend().rpc("coaching_connections"))) ?? [];
+}
+
+export const rosterPageSize = 25;
+
+export async function myTrainees(search: string, offset: number) {
+  return (
+    (await result(
+      backend().rpc("my_trainees", { p_search: search, p_offset: offset }),
+    )) ?? []
+  );
 }
 
 export function requestCoaching(id: string) {
@@ -126,7 +143,9 @@ export async function notifications(id: string, offset: number) {
     (await result(
       backend()
         .from("notifications")
-        .select("*")
+        .select(
+          "*, coaching_videos(relationship_id, trainer_relationships(trainee_id))",
+        )
         .eq("owner_id", id)
         .order("created_at", { ascending: false })
         .order("id")

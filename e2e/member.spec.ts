@@ -130,16 +130,17 @@ test("shares private coaching info and a dated YouTube thread with a selected tr
   const trainerId = "45000000-0000-4000-8000-000000000022";
   const relationId = "45000000-0000-4000-8000-000000000023";
   const otherRelation = "45000000-0000-4000-8000-000000000024";
+  const videoId = "45000000-0000-4000-8000-000000000026";
   let info: { owner_id: string; allergies: string; notes: string } | null =
     null;
   let shared = false;
   const videos: object[] = [];
   const replies: object[] = [];
   await page.route(
-    /127\.0\.0\.1:54321\/rest\/v1\/(?:rpc\/coaching_connections|trainee_coaching_info(?:_shares)?|coaching_video(?:s|_comments))(?:\?|$)/,
+    /127\.0\.0\.1:54321\/rest\/v1\/(?:rpc\/coaching_connections|trainee_coaching_info(?:_shares)?|coaching_video(?:s|_comments)|notifications)(?:\?|$)/,
     async (route) => {
       const request = route.request();
-      const path = new URL(request.url()).pathname;
+      const { pathname: path, searchParams } = new URL(request.url());
       const headers = {
         "access-control-allow-origin": "*",
         "access-control-allow-headers": "*",
@@ -147,6 +148,7 @@ test("shares private coaching info and a dated YouTube thread with a selected tr
       };
       if (request.method() === "OPTIONS")
         return route.fulfill({ status: 204, headers });
+      if (request.method() === "HEAD") return route.fallback();
       let data: unknown;
       if (path.endsWith("coaching_connections")) {
         data = [
@@ -192,23 +194,45 @@ test("shares private coaching info and a dated YouTube thread with a selected tr
           });
           videos.push({
             ...request.postDataJSON(),
-            id: "video-1",
+            id: videoId,
             created_at: "2026-03-05T12:00:00Z",
             trainer_relationships: { trainee_id: member, status: "accepted" },
           });
           replies.push({
             id: "reply-1",
-            video_id: "video-1",
+            video_id: videoId,
             author_id: trainerId,
             body: "Try slowing down",
             created_at: "2026-03-05T12:10:00Z",
           });
         }
+        if (request.method() === "GET") {
+          expect(searchParams.get("trainer_relationships.trainee_id")).toBe(
+            `eq.${member}`,
+          );
+        }
         data = videos;
+      } else if (path.endsWith("notifications")) {
+        data = videos.length
+          ? [
+              {
+                id: "notice-1",
+                owner_id: member,
+                event: "coaching_video_replied",
+                coaching_video_id: videoId,
+                coaching_videos: {
+                  relationship_id: relationId,
+                  trainer_relationships: { trainee_id: member },
+                },
+                read_at: null,
+                created_at: "2026-03-05T12:10:00Z",
+              },
+            ]
+          : [];
       } else {
         if (request.method() === "POST") {
           expect(request.postDataJSON()).toEqual({
-            video_id: "video-1",
+            video_id: videoId,
             body: "I will try that",
           });
           replies.unshift({
@@ -223,10 +247,6 @@ test("shares private coaching info and a dated YouTube thread with a selected tr
       await route.fulfill({ headers, json: data });
     },
   );
-  await page.route("https://www.youtube-nocookie.com/**", (route) =>
-    route.fulfill({ body: "Video player", contentType: "text/plain" }),
-  );
-
   await page.goto("./#/coaching");
   await page.getByLabel("Allergies and intolerances").fill("Sesame");
   await page
@@ -266,7 +286,7 @@ test("shares private coaching info and a dated YouTube thread with a selected tr
     .fill("Check my squat depth");
   await page.getByRole("button", { name: "Share video" }).click();
   await expect(page.getByText("Shared with Coach River")).toBeVisible();
-  await page.getByRole("button", { name: "Open video and replies" }).click();
+  await page.getByRole("button", { name: "Open conversation" }).click();
   await expect(page.getByText("Try slowing down")).toBeVisible();
   await page.getByLabel("Write a reply").fill("I will try that");
   await page.getByRole("button", { name: "Send reply" }).click();
@@ -276,11 +296,28 @@ test("shares private coaching info and a dated YouTube thread with a selected tr
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   }
   await expect(page.locator("iframe")).toHaveCount(0);
-  await page.getByRole("button", { name: "Play embedded video" }).click();
-  await expect(page.getByTitle("YouTube coaching video")).toHaveAttribute(
-    "src",
-    "https://www.youtube-nocookie.com/embed/abcdefghijk?autoplay=1",
+  const youtube = page.getByRole("link", { name: /Watch on YouTube/ });
+  await expect(youtube).toHaveAttribute(
+    "href",
+    "https://www.youtube.com/watch?v=abcdefghijk",
   );
+  await expect(youtube).toHaveAttribute("target", "_blank");
+  await page.goto("./#/notifications");
+  await page
+    .getByRole("link", {
+      name: "You received a reply to a video conversation.",
+    })
+    .click();
+  await expect(page).toHaveURL(
+    new RegExp(`/coaching\\?view=videos&video=${videoId}$`),
+  );
+  await expect(page.getByText("Try slowing down")).toBeVisible();
+  await expect(
+    page.getByRole("article").filter({ hasText: "Check my squat depth" }),
+  ).toBeFocused();
+  await expect(page.locator('a[href="#/my-trainees"]')).toHaveCount(0);
+  await page.goto("./#/my-trainees");
+  await expect(page.getByText("Page not found")).toBeVisible();
 });
 
 test("signs in, navigates the member dashboard and loads a dated diary link", async ({
@@ -558,6 +595,7 @@ test.describe("coached trainee progress", () => {
     const workout = "45000000-0000-4000-8000-000000000077";
     const exercise = "45000000-0000-4000-8000-000000000078";
     const savedId = "45000000-0000-4000-8000-000000000079";
+    const videoId = "45000000-0000-4000-8000-000000000080";
     const day = "2026-02-13";
     const measurements: BodyMeasurement[] = [
       {
@@ -571,6 +609,7 @@ test.describe("coached trainee progress", () => {
     ];
     let active = true;
     let bodyReads = 0;
+    const videoReplies: object[] = [];
     await page.route("**/rest/v1/**", async (route) => {
       const request = route.request();
       if (request.method() === "OPTIONS" || request.method() === "HEAD")
@@ -594,6 +633,19 @@ test.describe("coached trainee progress", () => {
               avatar: "bolt",
             },
           ]);
+        case "/rest/v1/rpc/my_trainees":
+          return reply(
+            active
+              ? [
+                  {
+                    id: relation,
+                    display_name: "Test Trainee",
+                    username: "test_trainee",
+                    avatar: "bolt",
+                  },
+                ]
+              : [],
+          );
         case "/rest/v1/rpc/coaching_profile":
           expect(request.postDataJSON()).toEqual({ p_relation: relation });
           return reply(
@@ -621,7 +673,54 @@ test.describe("coached trainee progress", () => {
           expect(url.searchParams.get("relationship_id")).toBe(
             "eq." + relation,
           );
-          return reply([]);
+          if (url.searchParams.has("id"))
+            expect(url.searchParams.get("id")).toBe(`eq.${videoId}`);
+          return reply([
+            {
+              id: videoId,
+              relationship_id: relation,
+              youtube_id: "abcdefghijk",
+              caption: "Check my pull-up form",
+              recorded_on: day,
+              trainer_relationships: {
+                trainee_id: trainee,
+                status: "accepted",
+              },
+            },
+          ]);
+        case "/rest/v1/coaching_video_comments":
+          if (request.method() === "POST") {
+            expect(request.postDataJSON()).toEqual({
+              video_id: videoId,
+              body: "Start from a full hang",
+            });
+            videoReplies.push({
+              id: "trainer-reply",
+              author_id: member,
+              body: "Start from a full hang",
+              created_at: day + "T13:00:00Z",
+            });
+          }
+          return reply(videoReplies);
+        case "/rest/v1/notifications":
+          return reply(
+            active
+              ? ["coaching_video_requested", "coaching_video_replied"].map(
+                  (event) => ({
+                    id: event,
+                    owner_id: member,
+                    event,
+                    coaching_video_id: videoId,
+                    coaching_videos: {
+                      relationship_id: relation,
+                      trainer_relationships: { trainee_id: trainee },
+                    },
+                    read_at: null,
+                    created_at: day + "T12:15:00Z",
+                  }),
+                )
+              : [],
+          );
         case "/rest/v1/rpc/nutrition_daily":
           expect(request.postDataJSON().p_subject).toBe(trainee);
           return reply([{ day, actual: 1800, target: 2000, partial: false }]);
@@ -695,8 +794,8 @@ test.describe("coached trainee progress", () => {
       }
     });
 
-    await page.goto("./#/coaching");
-    await page.getByRole("link", { name: "View trainee" }).click();
+    await page.goto("./#/my-trainees");
+    await page.getByRole("link", { name: "Test Trainee" }).click();
     await expect(
       page.getByRole("heading", { name: "Test Trainee" }),
     ).toBeVisible();
@@ -705,14 +804,27 @@ test.describe("coached trainee progress", () => {
         .getByRole("region", { name: "Shared by the trainee" })
         .getByText("Sesame"),
     ).toBeVisible();
-    await page.getByRole("link", { name: "Video feedback" }).click();
     await expect(
-      page.getByRole("heading", { name: "Video feedback for Test Trainee" }),
+      page
+        .getByRole("region", { name: "Video feedback" })
+        .getByText("Check my pull-up form"),
     ).toBeVisible();
+    await page.goto("./#/notifications");
+    const videoDestination = `#/my-trainees/${relation}?video=${videoId}`;
     await expect(
-      page.getByText("There are no shared videos yet."),
-    ).toBeVisible();
+      page.getByRole("link", {
+        name: "You received a reply to a video conversation.",
+      }),
+    ).toHaveAttribute("href", videoDestination);
+    await page
+      .getByRole("link", { name: "A trainee requested video feedback." })
+      .click();
+    await expect(page.getByLabel("Write a reply")).toBeVisible();
+    await page.getByLabel("Write a reply").fill("Start from a full hang");
+    await page.getByRole("button", { name: "Send reply" }).click();
+    await expect(page.getByText("Start from a full hang")).toBeVisible();
     await page.goto("./#/coaching/" + relation);
+    await expect(page).toHaveURL(new RegExp(`/my-trainees/${relation}$`));
     await page
       .locator("main")
       .getByRole("link", { name: "Progress", exact: true })
@@ -727,7 +839,7 @@ test.describe("coached trainee progress", () => {
     ).toBeVisible();
     await page.getByRole("table").getByRole("link").click();
     await expect(page).toHaveURL(
-      new RegExp("/coaching/" + relation + "\\?date=" + day + "$"),
+      new RegExp("/my-trainees/" + relation + "\\?date=" + day + "$"),
     );
     await expect(page.getByLabel("Diary date")).toHaveValue(day);
     const diary = page.getByRole("region", { name: "Food diary" });
@@ -751,7 +863,7 @@ test.describe("coached trainee progress", () => {
       page.getByRole("link", { name: "View workout" }),
     ).toHaveAttribute(
       "href",
-      "#/coaching/" + relation + "/workouts/" + workout,
+      "#/my-trainees/" + relation + "/workouts/" + workout,
     );
     await table.click();
     await expect(
@@ -775,13 +887,13 @@ test.describe("coached trainee progress", () => {
       page.getByRole("button", { name: "Delete", exact: true }),
     ).toHaveCount(0);
 
-    await page.goto("./#/coaching");
+    await page.goto("./#/my-trainees");
     await expect(
-      page.getByRole("link", { name: "View trainee" }),
+      page.getByRole("link", { name: "Test Trainee" }),
     ).toBeVisible();
     active = false;
     const previousReads = bodyReads;
-    await page.goto("./#/coaching/" + relation + "/progress?tab=body");
+    await page.goto("./#/my-trainees/" + relation + "/progress?tab=body");
     await expect(
       page.getByText("This coaching relationship is unavailable."),
     ).toBeVisible();
@@ -797,8 +909,9 @@ test.describe("trainer connections", () => {
 
   test("searches a coach's roster and shows cancelled incoming requests only in Archived", async ({
     page,
+    isMobile,
   }) => {
-    const roster: Relationship[] = Array.from({ length: 22 }, (_, index) => ({
+    const roster: Relationship[] = Array.from({ length: 27 }, (_, index) => ({
       id:
         "45000000-0000-4000-8000-" + (100 + index).toString().padStart(12, "0"),
       trainer_id: member,
@@ -812,6 +925,23 @@ test.describe("trainer connections", () => {
       updated_at: "2026-02-13T00:00:00Z",
     }));
     const archiveId = "45000000-0000-4000-8000-000000000240";
+    await page.route("**/rest/v1/rpc/my_trainees", async (route) => {
+      if (route.request().method() === "OPTIONS") return route.fallback();
+      const { p_search, p_offset } = route.request().postDataJSON();
+      const term = String(p_search).replace(/^@/, "").toLowerCase();
+      await route.fulfill({
+        headers: { "access-control-allow-origin": "*" },
+        json: roster
+          .filter((row) =>
+            `${row.display_name} ${row.username}`
+              .normalize("NFD")
+              .replace(/\p{M}/gu, "")
+              .toLowerCase()
+              .includes(term),
+          )
+          .slice(p_offset, p_offset + 26),
+      });
+    });
     await page.route("**/rest/v1/rpc/coaching_connections", async (route) => {
       if (route.request().method() === "OPTIONS") return route.fallback();
       await route.fulfill({
@@ -847,12 +977,18 @@ test.describe("trainer connections", () => {
       });
     });
 
-    await page.goto("./#/coaching");
+    if (isMobile)
+      await page.getByRole("button", { name: "Open navigation" }).click();
+    await page.getByRole("link", { name: "My Trainees" }).click();
     const cards = page.getByRole("article");
-    await expect(cards).toHaveCount(22);
+    await expect(cards).toHaveCount(25);
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+    await expect(cards).toHaveCount(2);
+    await page.getByRole("button", { name: "Previous", exact: true }).click();
+    await expect(cards).toHaveCount(25);
     await expect(page.getByText("Archived Trainee")).toHaveCount(0);
     const search = page.getByRole("searchbox", {
-      name: "Search connections by name or username",
+      name: "Search trainees by name or username",
     });
     await search.fill("  ELODIE  ");
     await expect(cards).toHaveCount(1);
@@ -860,7 +996,7 @@ test.describe("trainer connections", () => {
       cards.getByRole("heading", { name: "Élodie Delacroix" }),
     ).toBeVisible();
     await expect(
-      cards.getByRole("link", { name: "View trainee" }),
+      cards.getByRole("link", { name: "Élodie Delacroix" }),
     ).toBeVisible();
     await search.fill("@MEMBER_20");
     await expect(cards).toHaveCount(1);
@@ -872,11 +1008,16 @@ test.describe("trainer connections", () => {
     await expect(
       page
         .getByRole("status")
-        .filter({ hasText: "No connections match your search." }),
+        .filter({ hasText: "No trainees match your search." }),
     ).toBeVisible();
     await search.clear();
-    await expect(cards).toHaveCount(22);
+    await expect(cards).toHaveCount(25);
 
+    await page.goto("./#/coaching");
+    await expect(
+      page.getByText("You don’t have any coaching connections yet."),
+    ).toBeVisible();
+    await expect(cards).toHaveCount(0);
     const archiveTab = page.getByRole("button", {
       name: "Archived",
       exact: true,
@@ -886,9 +1027,7 @@ test.describe("trainer connections", () => {
     await expect(
       cards.getByRole("heading", { name: "Archived Trainee" }),
     ).toBeVisible();
-    await expect(cards.getByRole("link", { name: "View trainee" })).toHaveCount(
-      0,
-    );
+    await expect(cards.getByRole("link")).toHaveCount(0);
     await page.goto("./#/notifications");
     await page
       .getByRole("link", { name: "A trainee cancelled a coaching request." })
@@ -898,7 +1037,7 @@ test.describe("trainer connections", () => {
     await page
       .getByRole("button", { name: "Connections", exact: true })
       .click();
-    await expect(cards).toHaveCount(22);
+    await expect(cards).toHaveCount(0);
   });
 });
 

@@ -18,8 +18,8 @@ export function TraineeWorkoutPage({ actor }: { actor: string }) {
     return (
       <section className="page-stack">
         <Notice tone="error">{t("coaching.unavailable")}</Notice>
-        <Link className="text-link" to="/coaching">
-          {t("coaching.connections")}
+        <Link className="text-link" to="/my-trainees">
+          {t("coaching.myTrainees")}
         </Link>
       </section>
     );

@@ -33,7 +33,7 @@ export function ReportsPage({
     requestedTab === "training" || requestedTab === "body"
       ? requestedTab
       : "nutrition";
-  const coachingPath = coaching && "/coaching/" + coaching.relation;
+  const coachingPath = coaching && "/my-trainees/" + coaching.relation;
   const key = coaching
     ? ["coaching-data", coaching.actor, coaching.relation, "reports", id]
     : ["reports", id];

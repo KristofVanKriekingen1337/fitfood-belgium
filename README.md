@@ -27,6 +27,7 @@ In `.env.local`, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` to 
 Review the [release backlog](BACKLOG.md#implementation-status) before a public launch. The Pages workflow is manually triggered and requires validation to pass. Configure the `github-pages` environment with the hosted Supabase URL and publishable key. Set the exact public application entry as Supabase Auth's Site URL and include it in the redirect allowlist. Apply reviewed SQL migrations and deploy Edge Functions independently from Pages. Configure Google and Discord in Supabase before enabling their corresponding Vite flags.
 
 Apply the coaching info and video feedback migration before deploying a Pages build that includes those screens. The migration adds protected tables and extends the existing personal data export.
+Apply the trainee roster and video notifications migration before deploying the My Trainees and notification screens.
 
 Supabase's default confirmation and recovery links use PKCE and should be opened in the browser that requested the email. If your project supports editing Auth email templates, the templates in `supabase/templates/` support confirmation and recovery across browsers. New Free projects need custom SMTP to edit Auth templates or send Auth email to users outside the project team. [Supabase email templates](https://supabase.com/changelog/46599-changes-to-email-template-customisation-on-free-tier) · [Supabase SMTP](https://supabase.com/docs/guides/auth/auth-smtp)
 

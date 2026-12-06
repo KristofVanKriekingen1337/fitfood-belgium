@@ -569,7 +569,7 @@ Relationship statuses:
 - Disconnected.
 
 The trainee can cancel their outgoing request while it is pending and send a new request later.
-Trainers see cancelled incoming requests in the Archived tab. A cancellation notification opens that tab.
+Trainees see cancelled outgoing requests and trainers see cancelled incoming requests in the Archived tab. A cancellation notification opens that tab.
 
 Either participant can disconnect.
 

@@ -52,22 +52,18 @@ export function saveEntry(
   draft: DiaryDraft,
   id: string | null,
   refresh = false,
-  subject?: string,
 ) {
   return result(
     backend().rpc("save_diary_entry", {
       p_id: id,
       p_entry: draft,
       p_refresh: refresh,
-      p_subject: subject,
     }),
   );
 }
 
-export function removeEntry(id: string, subject?: string) {
-  return result(
-    backend().rpc("remove_diary_entry", { p_id: id, p_subject: subject }),
-  );
+export function removeEntry(id: string) {
+  return result(backend().rpc("remove_diary_entry", { p_id: id }));
 }
 
 export function copyDiary(from: string, to: string, id?: string) {

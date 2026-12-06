@@ -11,10 +11,10 @@ An eligible signed-in user can act as a trainee for their own data. Trainer and 
 | Trainer application and profile | Submit, read own decision, update own approved profile | R of approved trainer directory fields | Same as owner for their own trainer profile | Review, approve, reject or revoke | — |
 | Coaching relationship | Trainee requests and can cancel a pending outgoing request. Both participants read own history and disconnect. | — | Invited trainer accepts/rejects pending request | Review related audit metadata | — |
 | Food catalog and linked details | C/R/U/D for own definitions, report any visible food | R of active foods, C of own, report | Same as other active account | R/U/D of catalog, moderate reports, manage categories | — |
-| Favorites and private diary categories | C/R/U/D for own | — | R of categories when editing diary data | — | Scoped R if included in granted area |
+| Favorites and private diary categories | C/R/U/D for own | — | R of categories shown with trainee diary entries | — | Scoped R if included in granted area |
 | Private meals and program trees | C/R/U/D | — | C/R/U/D within trainee scope, including assignment copies | — | Scoped R through support workflow |
 | Community meals | Publish/unpublish intentionally shared fields | R of published projection, copy into own meals | Same community access plus scoped trainee access | Same community access through personal role | — |
-| Diary entries, water and nutrition targets | C/R/U/D on entries, append target changes | — | C/R/U/D on entries and append target changes for trainee | — | Scoped R through support workflow |
+| Diary entries, water and nutrition targets | C/R/U/D on entries, append target changes | — | R of diary entries and water, append target changes for trainee | — | Scoped R through support workflow |
 | Diary day tags | C/R/D for own | — | — | — | — |
 | Shared diary and workout comments | R of comments on own data, applicable own comment actions | — | R of shared comments, C and own comment actions | — | Scoped R only if expressly included |
 | Habits and completions | C/R/U/D | — | R and manage assigned or trainee habits, see completions | C/R/U/D for global suggestions and categories | Scoped R through support workflow |

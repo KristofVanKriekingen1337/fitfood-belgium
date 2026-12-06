@@ -120,7 +120,7 @@ it("keeps prescribed values through edits and keeps extra or incomplete results 
   expect((await db.query(best, [member, exercise!.id])).rows).toEqual([]);
 });
 
-it("revokes a disconnected trainer instantly and protects single-author notes with multiple trainers", async () => {
+it("keeps trainee diary writes owner-only and revokes a disconnected trainer's reads and notes", async () => {
   await actor(db, member);
   await db.query(
     "insert into public.water_entries (logged_on, millilitres) values (current_date, 500)",
@@ -135,25 +135,69 @@ it("revokes a disconnected trainer instantly and protects single-author notes wi
   const change = "select public.change_coaching($1, $2)";
   const read =
     "select millilitres from public.water_entries where owner_id = $1";
-  const log = `select public.save_diary_entry(null, '{"logged_on":"2020-01-03","logged_time":"10:30","status":"consumed","quantity":1,"origin":"custom","title":"Coaching entry","values_per_unit":{"kcal":0,"protein":null,"carbs":null,"fat":null,"saturated":null,"unsaturated":null}}', false, $1)`;
+  const diary = {
+    logged_on: "2020-01-03",
+    logged_time: "10:30",
+    status: "consumed",
+    quantity: 1,
+    origin: "custom",
+    title: "Coaching entry",
+    values_per_unit: {
+      kcal: 0,
+      protein: null,
+      carbs: null,
+      fat: null,
+      saturated: null,
+      unsaturated: null,
+    },
+  };
+  const save = "select public.save_diary_entry($1, $2, false, $3) as id";
+  const remove = "select public.remove_diary_entry($1, $2)";
+  const readDiary =
+    "select owner_id, notes from public.diary_entries where id = $1";
+  const { rows: saved } = await db.query<{ id: string }>(save, [
+    null,
+    diary,
+    member,
+  ]);
+  const entry = saved[0]!.id;
   await expect(db.query(change, [one!.id, "accepted"])).rejects.toMatchObject({
     code: "42501",
   });
   await actor(db, firstTrainer);
   expect((await db.query(read, [member])).rows).toEqual([]);
-  await expect(db.query(log, [member])).rejects.toMatchObject({
+  await expect(db.query(save, [null, diary, member])).rejects.toMatchObject({
     code: "42501",
   });
   await db.query(change, [one!.id, "accepted"]);
-  await db.query(log, [member]);
+  expect((await db.query(readDiary, [entry])).rows).toEqual([
+    { owner_id: member, notes: null },
+  ]);
+  await expect(db.query(save, [null, diary, member])).rejects.toMatchObject({
+    code: "42501",
+  });
+  const edited = { ...diary, notes: "Updated note" };
+  for (const subject of [member, null]) {
+    await expect(
+      db.query(save, [entry, edited, subject]),
+    ).rejects.toMatchObject({
+      code: "42501",
+    });
+    await expect(db.query(remove, [entry, subject])).rejects.toMatchObject({
+      code: "42501",
+    });
+  }
   expect(
     (
       await db.query(
-        "select actor_id, owner_id from public.diary_entries where owner_id = $1",
-        [member],
+        "delete from public.diary_entries where id = $1 returning id",
+        [entry],
       )
     ).rows,
-  ).toContainEqual({ actor_id: firstTrainer, owner_id: member });
+  ).toEqual([]);
+  expect((await db.query(readDiary, [entry])).rows).toEqual([
+    { owner_id: member, notes: null },
+  ]);
   expect((await db.query(read, [member])).rows).toEqual([{ millilitres: 500 }]);
   await db.query(
     "insert into public.private_coaching_notes (relationship_id, body) values ($1, 'Private note')",
@@ -172,14 +216,20 @@ it("revokes a disconnected trainer instantly and protects single-author notes wi
   await db.query(change, [one!.id, "disconnected"]);
   await actor(db, firstTrainer);
   expect((await db.query(read, [member])).rows).toEqual([]);
-  await expect(db.query(log, [member])).rejects.toMatchObject({
-    code: "42501",
-  });
+  expect((await db.query(readDiary, [entry])).rows).toEqual([]);
   expect(
     (await db.query("select * from public.private_coaching_notes")).rows,
   ).toEqual([]);
   await actor(db, secondTrainer);
   expect((await db.query(read, [member])).rows).toEqual([{ millilitres: 500 }]);
+  expect((await db.query(readDiary, [entry])).rows).toHaveLength(1);
+  await actor(db, member);
+  await db.query(save, [entry, edited, null]);
+  expect((await db.query(readDiary, [entry])).rows).toEqual([
+    { owner_id: member, notes: edited.notes },
+  ]);
+  await db.query(remove, [entry, member]);
+  expect((await db.query(readDiary, [entry])).rows).toEqual([]);
 });
 
 it("lets only the requester cancel a pending request and sends new requests under a new ID", async () => {

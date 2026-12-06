@@ -55,6 +55,8 @@ erDiagram
 
 Diary snapshots contain the source label, basis, conversion used, quantity and nutrient inputs. Timing or notes edits preserve all nutrition values. Quantity edits use the stored basis. An explicit refresh replaces the basis in an audited mutation when applicable. Meal component snapshots support food-contribution reports after the meal changes. Source archives preserve snapshots, and allowed source deletion can clear provenance references without deleting history.
 
+Diary entry writes are restricted to the active diary owner. Accepted trainers can still read entries under the coaching relationship policy. Historical entries and attribution remain available.
+
 For measured food diary entries, `quantity` stores the total in grams or milliliters and `portion_count` stores the independent portion count. `portion_size` records a selected size name when applicable. Editing a legacy entry's measurements derives the per-gram or per-milliliter values from its saved nutrition snapshot. Copies carry the measured amount, portions and snapshot.
 
 Resolve each target on a report day using the latest revision effective on or before that local date. Ordinary target changes use the subject's current or a future local date. Keep changes serial and deterministic when edits or retries overlap. Planned entries are filtered out of actuals. No entries produce missing observations. Unknown components keep a known subtotal and a partial flag where useful. An explicitly logged zero remains an observation. Daily averages count observed days and disclose the denominator and partial data.

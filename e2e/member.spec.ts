@@ -267,18 +267,16 @@ test("shares private coaching info and a dated YouTube thread with a selected tr
   await expect(page.getByText("Shared with Coach River")).toBeVisible();
   await page.getByRole("button", { name: "Open video and replies" }).click();
   await expect(page.getByText("Try slowing down")).toBeVisible();
-  await expect(page.locator("iframe")).toHaveCount(0);
-  await page.getByRole("button", { name: "Play embedded video" }).click();
-  await expect(page.locator("iframe")).toHaveAttribute(
-    "src",
-    "https://www.youtube-nocookie.com/embed/abcdefghijk?autoplay=1",
-  );
   await page.getByLabel("Write a reply").fill("I will try that");
   await page.getByRole("button", { name: "Send reply" }).click();
   await expect(page.getByText("I will try that")).toBeVisible();
-  await expect(
-    new AxeBuilder({ page }).disableRules(["frame-tested"]).analyze(),
-  ).resolves.toMatchObject({ violations: [] });
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await expect(page.locator("iframe")).toHaveCount(0);
+  await page.getByRole("button", { name: "Play embedded video" }).click();
+  await expect(page.getByTitle("YouTube coaching video")).toHaveAttribute(
+    "src",
+    "https://www.youtube-nocookie.com/embed/abcdefghijk?autoplay=1",
+  );
 });
 
 test("signs in, navigates the member dashboard and loads a dated diary link", async ({
@@ -978,9 +976,9 @@ test("archives outgoing requests cancelled from Connections and Find trainers", 
   await request.click();
   await expect(cancel).toBeVisible();
   await connections.click();
+  await expect(connections).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: "Disconnect" })).toHaveCount(0);
-  await cancel.focus();
-  await page.keyboard.press("Enter");
+  await cancel.press("Enter");
   await expect(success).toBeVisible();
   await expect(cards).toHaveCount(0);
   await expect(cancel).toHaveCount(0);

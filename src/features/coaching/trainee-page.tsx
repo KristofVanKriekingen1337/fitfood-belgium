@@ -10,16 +10,10 @@ import { TargetsPanel } from "@/features/nutrition/targets-panel";
 import { programs, workouts } from "@/features/training/api";
 import { completedSets } from "@/features/training/model";
 import { Button, Field, Notice, Select, Spinner } from "@/shared/ui";
-import {
-  assignProgram,
-  changeCoaching,
-  coachingNotes,
-  coachingProfile,
-  removeNote,
-  saveNote,
-} from "./api";
-import type { PrivateNote } from "./api";
+import { assignProgram, changeCoaching, coachingProfile } from "./api";
 import { FeedbackError, SharedCoachingInfo } from "./coaching-info";
+import { PrivateNotes } from "./private-notes";
+import { TraineeNavigation } from "./trainee-navigation";
 import { VideoFeedback } from "./video-feedback";
 
 export function TraineePage({ actor }: { actor: string }) {
@@ -37,28 +31,31 @@ export function TraineePage({ actor }: { actor: string }) {
   const subject = ready && member.isSuccess ? member.data?.user_id : undefined;
   const today = localDay(member.data?.timezone ?? "Europe/Brussels");
   const [search, setSearch] = useSearchParams();
+  const requestedTab = search.get("tab");
+  const tab =
+    requestedTab === "notes"
+      ? "notes"
+      : requestedTab === "videos" || search.has("video")
+        ? "videos"
+        : "overview";
   const pickedDay = z.iso.date().safeParse(search.get("date"));
   const day = pickedDay.success ? pickedDay.data : today;
   const [targetsOpen, setTargetsOpen] = useState(false);
   const [assignment, setAssignment] = useState("");
-  const [editing, setEditing] = useState<PrivateNote>();
-  const [deleting, setDeleting] = useState("");
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
-  const [text, setText] = useState("");
   const data = useQuery({
     queryKey: ["coaching-data", actor, id, subject, day],
     queryFn: async () => {
       if (!subject) return null;
-      const [food, sessions, notes, targets, assigned] = await Promise.all([
+      const [food, sessions, targets, assigned] = await Promise.all([
         entries(subject, day),
         workouts(subject),
-        coachingNotes(id),
         effectiveTargets(subject, day),
         programs(subject),
       ]);
-      return { food, sessions, notes, targets, assigned };
+      return { food, sessions, targets, assigned };
     },
-    enabled: Boolean(subject),
+    enabled: Boolean(subject) && tab === "overview",
   });
   useEffect(() => {
     if (ready && !subject) {
@@ -72,26 +69,12 @@ export function TraineePage({ actor }: { actor: string }) {
   const library = useQuery({
     queryKey: ["programs", actor, "coaching"],
     queryFn: () => programs(actor),
-    enabled: Boolean(subject),
+    enabled: Boolean(subject) && tab === "overview",
   });
   const assign = useMutation({
     mutationFn: (program: string) => assignProgram(id, program),
     onSuccess: async () => {
       setAssignment("");
-      await refresh();
-    },
-  });
-  const mutation = useMutation({
-    mutationFn: (
-      change: { remove: string } | { content: string; note?: string },
-    ) =>
-      "remove" in change
-        ? removeNote(change.remove)
-        : saveNote(id, change.content, change.note),
-    onSuccess: async () => {
-      setText("");
-      setEditing(undefined);
-      setDeleting("");
       await refresh();
     },
   });
@@ -140,19 +123,8 @@ export function TraineePage({ actor }: { actor: string }) {
       <Notice>
         {t("coaching.viewing", { name: member.data?.display_name })}
       </Notice>
+      <TraineeNavigation relationship={id} active={tab} />
       <div className="actions">
-        <Link
-          className="button button-outline"
-          to={"/my-trainees/" + id + "/progress"}
-        >
-          {t("reporting.title")}
-        </Link>
-        <Link
-          className="button button-outline"
-          to={"/my-trainees/" + id + "/progress?tab=body"}
-        >
-          {t("reporting.body")}
-        </Link>
         {confirmDisconnect ? (
           <>
             <span>{t("coaching.disconnectConfirm")}</span>
@@ -178,15 +150,22 @@ export function TraineePage({ actor }: { actor: string }) {
         )}
       </div>
       {disconnect.isError && <FeedbackError />}
-      <SharedCoachingInfo actor={actor} relationship={id} trainee={subject} />
-      <VideoFeedback
-        key={id}
-        actor={actor}
-        relationship={id}
-        traineeName={member.data?.display_name ?? t("coaching.trainee")}
-      />
-      {data.isPending && <Spinner />}
-      {data.isError && (
+      {tab === "videos" && (
+        <VideoFeedback
+          key={id}
+          actor={actor}
+          relationship={id}
+          traineeName={member.data?.display_name ?? t("coaching.trainee")}
+        />
+      )}
+      {tab === "notes" && (
+        <PrivateNotes key={id} actor={actor} relationship={id} />
+      )}
+      {tab === "overview" && (
+        <SharedCoachingInfo actor={actor} relationship={id} trainee={subject} />
+      )}
+      {tab === "overview" && data.isPending && <Spinner />}
+      {tab === "overview" && data.isError && (
         <div className="actions">
           <Notice tone="error">{t("common.error")}</Notice>
           <Button
@@ -197,7 +176,7 @@ export function TraineePage({ actor }: { actor: string }) {
           </Button>
         </div>
       )}
-      {data.data && (
+      {tab === "overview" && data.data && (
         <>
           <section
             className="panel form-stack"
@@ -310,90 +289,6 @@ export function TraineePage({ actor }: { actor: string }) {
                   </Link>
                 )}
               </div>
-            ))}
-          </section>
-          <section className="panel form-stack">
-            <h2>{t("coaching.notes")}</h2>
-            <p className="muted">{t("coaching.notesHelp")}</p>
-            <form
-              className="form-stack"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (text.trim())
-                  mutation.mutate({ content: text.trim(), note: editing?.id });
-              }}
-            >
-              <div className="field">
-                <label htmlFor="private-note">{t("coaching.note")}</label>
-                <textarea
-                  id="private-note"
-                  rows={3}
-                  maxLength={2000}
-                  value={text}
-                  onChange={(event) => setText(event.target.value)}
-                  required
-                />
-              </div>
-              <div className="actions">
-                <Button type="submit" disabled={mutation.isPending}>
-                  {t(editing ? "common.save" : "coaching.addNote")}
-                </Button>
-                {editing && (
-                  <Button
-                    variant="ghost"
-                    onClick={() => {
-                      setEditing(undefined);
-                      setText("");
-                    }}
-                  >
-                    {t("common.cancel")}
-                  </Button>
-                )}
-              </div>
-            </form>
-            {mutation.isError && (
-              <Notice tone="error">{t("common.error")}</Notice>
-            )}
-            {data.data.notes.length === 0 && (
-              <p className="muted">{t("coaching.noNotes")}</p>
-            )}
-            {data.data.notes.map((note) => (
-              <article className="small-record heading-actions" key={note.id}>
-                <p>{note.body}</p>
-                {deleting === note.id ? (
-                  <div className="actions">
-                    <span>{t("coaching.deleteNote")}</span>
-                    <Button
-                      variant="outline"
-                      disabled={mutation.isPending}
-                      onClick={() => mutation.mutate({ remove: note.id })}
-                    >
-                      {t("common.delete")}
-                    </Button>
-                    <Button variant="ghost" onClick={() => setDeleting("")}>
-                      {t("common.cancel")}
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="actions">
-                    <Button
-                      variant="ghost"
-                      onClick={() => {
-                        setEditing(note);
-                        setText(note.body);
-                      }}
-                    >
-                      {t("common.edit")}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      onClick={() => setDeleting(note.id)}
-                    >
-                      {t("common.delete")}
-                    </Button>
-                  </div>
-                )}
-              </article>
             ))}
           </section>
         </>

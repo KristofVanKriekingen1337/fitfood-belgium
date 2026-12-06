@@ -137,6 +137,10 @@ p {
 .button[aria-pressed="true"] {
   border-color: var(--primary);
 }
+.trainee-section[aria-current="page"] {
+  background: var(--accent-surface);
+  border-color: var(--accent);
+}
 .icon-button {
   padding: 0.5rem;
 }

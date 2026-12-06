@@ -51,7 +51,7 @@ test.beforeEach(async ({ page, admin, trainer, language }) => {
         status: 204,
         headers: {
           ...headers,
-          "access-control-allow-methods": "GET,POST,HEAD,OPTIONS",
+          "access-control-allow-methods": "GET,POST,PATCH,DELETE,HEAD,OPTIONS",
         },
       });
       return;
@@ -587,7 +587,8 @@ test.describe("trainer application reviews", () => {
 test.describe("coached trainee progress", () => {
   test.use({ trainer: true });
 
-  test("opens trainee reports, records a measurement and rechecks access on return", async ({
+  test("switches trainee sections, records a measurement and rechecks access on return", async ({
+    browserName,
     page,
   }) => {
     const trainee = "45000000-0000-4000-8000-000000000075";
@@ -609,6 +610,7 @@ test.describe("coached trainee progress", () => {
     ];
     let active = true;
     let bodyReads = 0;
+    let note: { id: string; body: string } | undefined;
     const videoReplies: object[] = [];
     await page.route("**/rest/v1/**", async (route) => {
       const request = route.request();
@@ -688,6 +690,30 @@ test.describe("coached trainee progress", () => {
               },
             },
           ]);
+        case "/rest/v1/private_coaching_notes":
+          if (request.method() === "POST") {
+            const input = request.postDataJSON();
+            expect(input.relationship_id).toBe(relation);
+            note = { id: savedId, body: input.body };
+            return reply(null);
+          }
+          if (request.method() === "PATCH") {
+            expect(url.searchParams.get("relationship_id")).toBe(
+              "eq." + relation,
+            );
+            expect(url.searchParams.get("id")).toBe("eq." + savedId);
+            note = { id: savedId, body: request.postDataJSON().body };
+            return reply(null);
+          }
+          if (request.method() === "DELETE") {
+            expect(url.searchParams.get("id")).toBe("eq." + savedId);
+            note = undefined;
+            return reply(null);
+          }
+          expect(url.searchParams.get("relationship_id")).toBe(
+            "eq." + relation,
+          );
+          return reply(note ? [note] : []);
         case "/rest/v1/coaching_video_comments":
           if (request.method() === "POST") {
             expect(request.postDataJSON()).toEqual({
@@ -804,13 +830,47 @@ test.describe("coached trainee progress", () => {
         .getByRole("region", { name: "Shared by the trainee" })
         .getByText("Sesame"),
     ).toBeVisible();
+    const sections = page.getByRole("navigation", { name: "Trainee sections" });
+    const activeSection = sections.locator('[aria-current="page"]');
+    const videos = page.getByRole("region", { name: "Video feedback" });
+    const notes = page.getByRole("region", { name: "Private notes" });
+    await expect(activeSection).toHaveText("Trainee overview");
+    await expect(videos).toHaveCount(0);
+    await expect(notes).toHaveCount(0);
+    const videoTab = sections.getByRole("link", { name: "Video feedback" });
+    await videoTab.focus();
+    await page.keyboard.press("Enter");
+    await expect(videoTab).toHaveAttribute("aria-current", "page");
+    await expect(videos.getByText("Check my pull-up form")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Food diary" })).toHaveCount(
+      0,
+    );
+    await sections.getByRole("link", { name: "Private notes" }).click();
+    await expect(notes).toBeVisible();
+    await expect(videos).toHaveCount(0);
+    if (browserName !== "firefox") {
+      const accessibility = await new AxeBuilder({ page })
+        .include('nav[aria-label="Trainee sections"]')
+        .include('section[aria-labelledby="private-notes"]')
+        .analyze();
+      expect(accessibility.violations).toEqual([]);
+    }
+    await notes.getByRole("textbox").fill("Increase warm-up time");
+    await notes.getByRole("button", { name: "Add note" }).click();
+    await expect(notes.getByText("Increase warm-up time")).toBeVisible();
+    await notes.getByRole("button", { name: "Edit" }).click();
+    await notes.getByRole("textbox").fill("Extend warm-up by five minutes");
+    await notes.getByRole("button", { name: "Save changes" }).click();
     await expect(
-      page
-        .getByRole("region", { name: "Video feedback" })
-        .getByText("Check my pull-up form"),
+      notes.getByText("Extend warm-up by five minutes"),
     ).toBeVisible();
+    await notes.getByRole("button", { name: "Delete" }).click();
+    await notes.getByRole("button", { name: "Delete" }).click();
+    await expect(notes.getByText("Extend warm-up by five minutes")).toHaveCount(
+      0,
+    );
     await page.goto("./#/notifications");
-    const videoDestination = `#/my-trainees/${relation}?video=${videoId}`;
+    const videoDestination = `#/my-trainees/${relation}?tab=videos&video=${videoId}`;
     await expect(
       page.getByRole("link", {
         name: "You received a reply to a video conversation.",
@@ -823,6 +883,13 @@ test.describe("coached trainee progress", () => {
     await page.getByLabel("Write a reply").fill("Start from a full hang");
     await page.getByRole("button", { name: "Send reply" }).click();
     await expect(page.getByText("Start from a full hang")).toBeVisible();
+    await page.goto(`./#/my-trainees/${relation}?video=${videoId}`);
+    await expect(page.getByLabel("Write a reply")).toBeVisible();
+    await page.getByRole("button", { name: "All videos" }).click();
+    await expect(videoTab).toHaveAttribute("aria-current", "page");
+    await expect(page).toHaveURL(
+      new RegExp(`/my-trainees/${relation}\\?tab=videos$`),
+    );
     await page.goto("./#/coaching/" + relation);
     await expect(page).toHaveURL(new RegExp(`/my-trainees/${relation}$`));
     await page
@@ -870,7 +937,8 @@ test.describe("coached trainee progress", () => {
       page.getByRole("table").getByRole("cell", { name: "10", exact: true }),
     ).toBeVisible();
 
-    await page.getByRole("button", { name: "Body measurements" }).click();
+    await sections.getByRole("link", { name: "Body measurements" }).click();
+    await expect(activeSection).toHaveText("Body measurements");
     await expect(page.getByRole("heading", { name: "85 kg" })).toBeVisible();
     await page.getByRole("button", { name: "Log body measurement" }).click();
     await page.getByLabel("Value (kg)").fill("84.5");
@@ -901,6 +969,11 @@ test.describe("coached trainee progress", () => {
       page.getByRole("button", { name: "Log body measurement" }),
     ).toHaveCount(0);
     expect(bodyReads).toBe(previousReads);
+    await page.goto(`./#/my-trainees/${relation}?tab=notes`);
+    await expect(
+      page.getByText("This coaching relationship is unavailable."),
+    ).toBeVisible();
+    await expect(notes).toHaveCount(0);
   });
 });
 

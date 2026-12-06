@@ -34,7 +34,7 @@ function destination(row: NotificationRow, viewer: string) {
     if (!coaching_video_id || !video?.trainer_relationships) return null;
     return video.trainer_relationships.trainee_id === viewer
       ? `/coaching?view=videos&video=${coaching_video_id}`
-      : `/my-trainees/${video.relationship_id}?video=${coaching_video_id}`;
+      : `/my-trainees/${video.relationship_id}?tab=videos&video=${coaching_video_id}`;
   }
   if (event === "cancelled") return "/coaching?view=archived";
   if (event === "trainer_applied") return "/administration";

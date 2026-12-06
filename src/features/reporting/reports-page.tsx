@@ -81,21 +81,28 @@ export function ReportsPage({
   return (
     <div className="page-stack">
       <header className="page-heading">
-        <h1>{t("reporting.title")}</h1>
+        <h1>
+          {t(coaching && tab === "body" ? "reporting.body" : "reporting.title")}
+        </h1>
         {!coaching && <p>{t("reporting.subtitle")}</p>}
       </header>
-      <div className="actions">
-        {(["nutrition", "training", "body"] as const).map((value) => (
-          <Button
-            variant="outline"
-            aria-pressed={tab === value}
-            onClick={() => setSearch({ tab: value }, { replace: true })}
-            key={value}
-          >
-            {t("reporting." + value)}
-          </Button>
-        ))}
-      </div>
+      {(!coaching || tab !== "body") && (
+        <div className="actions">
+          {(coaching
+            ? (["nutrition", "training"] as const)
+            : (["nutrition", "training", "body"] as const)
+          ).map((value) => (
+            <Button
+              variant="outline"
+              aria-pressed={tab === value}
+              onClick={() => setSearch({ tab: value }, { replace: true })}
+              key={value}
+            >
+              {t("reporting." + value)}
+            </Button>
+          ))}
+        </div>
+      )}
       <div className="panel filter-fields">
         <Select
           label={t("reporting.period")}

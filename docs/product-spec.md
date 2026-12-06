@@ -650,6 +650,8 @@ Trainers must also have access to their own personal fitness dashboard.
 
 The trainee's Progress page uses the same nutrition, training and measurement charts as their personal dashboard. Reports link to the trainee's diary and workouts. A connected trainer can log new body measurements from that page.
 
+The trainer can switch between Trainee overview, Progress, Body measurements, Video feedback, and Private notes on the trainee detail page. Video notifications open the specific conversation in Video feedback. Private notes are visible only to their author during the active coaching relationship.
+
 Clearly distinguish between editing personal data and editing trainee data.
 
 Display a visible banner when a trainer is viewing or modifying a trainee's data.

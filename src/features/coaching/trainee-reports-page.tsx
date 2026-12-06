@@ -1,14 +1,16 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import { ReportsPage } from "@/features/reporting/reports-page";
 import { Button, Notice, Spinner } from "@/shared/ui";
 import { coachingProfile } from "./api";
+import { TraineeNavigation } from "./trainee-navigation";
 
 export function TraineeReportsPage({ actor }: { actor: string }) {
   const { t } = useTranslation();
   const { relation = "" } = useParams();
+  const [search] = useSearchParams();
   const client = useQueryClient();
   const member = useQuery({
     queryKey: ["coaching-member", actor, relation],
@@ -46,10 +48,14 @@ export function TraineeReportsPage({ actor }: { actor: string }) {
 
   return (
     <div className="page-stack">
-      <Link className="text-link" to={"/my-trainees/" + relation}>
-        {t("coaching.traineeOverview")}
+      <Link className="text-link" to="/my-trainees">
+        {t("coaching.myTrainees")}
       </Link>
       <Notice>{t("coaching.viewing", { name: profile.display_name })}</Notice>
+      <TraineeNavigation
+        relationship={relation}
+        active={search.get("tab") === "body" ? "body" : "progress"}
+      />
       <ReportsPage
         key={relation}
         profile={profile}

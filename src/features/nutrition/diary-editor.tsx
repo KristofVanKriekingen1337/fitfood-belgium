@@ -24,11 +24,9 @@ export function DiaryEditor({
   zone,
   onClose,
   onSaved,
-  subject,
 }: {
   existing?: DiaryEntry;
   id: string;
-  subject?: string;
   today: string;
   day: string;
   zone: string;
@@ -57,15 +55,13 @@ export function DiaryEditor({
   const [selectedMeal, setSelectedMeal] = useState("");
   const [problem, setProblem] = useState("");
   const meals = useQuery({
-    queryKey: subject
-      ? ["coaching-meals", id, subject, shared, mealOffset]
-      : ["meals", id, shared, mealOffset],
-    queryFn: () => fetchMeals(subject ?? id, shared, mealOffset),
+    queryKey: ["meals", id, shared, mealOffset],
+    queryFn: () => fetchMeals(id, shared, mealOffset),
     enabled: !existing && origin === "meal",
   });
   const mutation = useMutation({
     mutationFn: ({ entry, refresh }: { entry: DiaryDraft; refresh: boolean }) =>
-      saveEntry(entry, existing?.id ?? null, refresh, subject),
+      saveEntry(entry, existing?.id ?? null, refresh),
     onSuccess: async () => {
       await onSaved();
       onClose();

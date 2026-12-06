@@ -459,7 +459,6 @@ An approved trainer can additionally:
 - Accept or reject trainee requests.
 - View connected trainees.
 - View trainee nutrition.
-- Add, edit and delete trainee food consumption.
 - Comment on trainee food consumption.
 - Modify trainee nutrition targets.
 - Create meals for trainees.
@@ -1048,9 +1047,7 @@ Planned food consumption must be visually distinguishable from actual consumptio
 
 Planned entries must not contribute to actual consumption reports until marked consumed.
 
-Connected trainers can add, edit and delete food diary entries.
-
-Trainer modifications must be audited.
+Only the diary owner can log, edit, copy or delete food entries. Connected trainers can view a trainee’s food diary.
 
 Allow shared comments on individual food entries and entire days.
 
@@ -2202,7 +2199,6 @@ Include notifications for:
 - Training program assignments.
 - Training program modifications.
 - Nutrition target modifications.
-- Trainer food diary modifications.
 - Shared comments.
 - Assigned goals.
 - Personal records.
@@ -2472,7 +2468,7 @@ Implement policies for:
 
 - A user can read their own food diary.
 - An unrelated user cannot read that diary.
-- An accepted trainer can access the diary according to trainer permissions.
+- An accepted trainer can read the diary. Only the owner can change food entries.
 - A pending trainer cannot access the diary.
 - A disconnected trainer immediately loses access.
 - A suspended trainer loses coaching access.
@@ -2525,7 +2521,6 @@ Audit at minimum:
 - Trainer relationship changes.
 - Account suspensions.
 - Nutrition target changes.
-- Trainer food diary modifications.
 - Trainer program modifications.
 - Trainer workout corrections.
 - Trainer measurement modifications.

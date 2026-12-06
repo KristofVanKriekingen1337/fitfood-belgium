@@ -450,6 +450,23 @@ test.describe("coached trainee progress", () => {
         case "/rest/v1/rpc/nutrition_daily":
           expect(request.postDataJSON().p_subject).toBe(trainee);
           return reply([{ day, actual: 1800, target: 2000, partial: false }]);
+        case "/rest/v1/diary_entries":
+          expect(url.searchParams.get("owner_id")).toBe("eq." + trainee);
+          return reply(
+            url.searchParams.get("logged_on") === "eq." + day
+              ? [
+                  {
+                    id: savedId,
+                    title: "Fixture lunch",
+                    logged_time: "12:00:00",
+                    origin: "custom",
+                    unit: "portion",
+                    quantity: 1,
+                    status: "consumed",
+                  },
+                ]
+              : [],
+          );
         case "/rest/v1/exercises":
           expect(url.searchParams.get("or")).toContain(
             "owner_id.eq." + trainee,
@@ -525,6 +542,16 @@ test.describe("coached trainee progress", () => {
       new RegExp("/coaching/" + relation + "\\?date=" + day + "$"),
     );
     await expect(page.getByLabel("Diary date")).toHaveValue(day);
+    const diary = page.getByRole("region", { name: "Food diary" });
+    await expect(diary.getByText("Fixture lunch")).toBeVisible();
+    await expect(
+      diary.getByRole("button", { name: "Manage targets" }),
+    ).toBeVisible();
+    for (const name of ["Log food", "Edit", "Delete"]) {
+      await expect(
+        diary.getByRole("button", { name, exact: true }),
+      ).toHaveCount(0);
+    }
     await page
       .locator("main")
       .getByRole("link", { name: "Progress", exact: true })

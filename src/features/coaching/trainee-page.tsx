@@ -3,15 +3,9 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams, useSearchParams } from "react-router";
 import { z } from "zod";
-import {
-  effectiveTargets,
-  entries,
-  removeEntry,
-} from "@/features/nutrition/api";
-import { DiaryEditor } from "@/features/nutrition/diary-editor";
+import { effectiveTargets, entries } from "@/features/nutrition/api";
 import { DiaryAmount } from "@/features/nutrition/diary-amount";
 import { localDay } from "@/features/nutrition/model";
-import type { DiaryEntry } from "@/features/nutrition/model";
 import { TargetsPanel } from "@/features/nutrition/targets-panel";
 import { programs, workouts } from "@/features/training/api";
 import { completedSets } from "@/features/training/model";
@@ -39,8 +33,6 @@ export function TraineePage({ actor }: { actor: string }) {
   const [search, setSearch] = useSearchParams();
   const pickedDay = z.iso.date().safeParse(search.get("date"));
   const day = pickedDay.success ? pickedDay.data : today;
-  const [foodEdit, setFoodEdit] = useState<DiaryEntry | "new">();
-  const [foodDelete, setFoodDelete] = useState("");
   const [targetsOpen, setTargetsOpen] = useState(false);
   const [assignment, setAssignment] = useState("");
   const [editing, setEditing] = useState<PrivateNote>();
@@ -76,13 +68,6 @@ export function TraineePage({ actor }: { actor: string }) {
     mutationFn: (program: string) => assignProgram(id, program),
     onSuccess: async () => {
       setAssignment("");
-      await refresh();
-    },
-  });
-  const deleteFood = useMutation({
-    mutationFn: (entry: string) => removeEntry(entry, subject),
-    onSuccess: async () => {
-      setFoodDelete("");
       await refresh();
     },
   });
@@ -155,26 +140,23 @@ export function TraineePage({ actor }: { actor: string }) {
       )}
       {data.data && (
         <>
-          <section className="panel form-stack">
+          <section
+            className="panel form-stack"
+            aria-labelledby="coaching-diary"
+          >
             <div className="heading-actions">
-              <h2>{t("nutrition.title")}</h2>
+              <h2 id="coaching-diary">{t("nutrition.title")}</h2>
               <Field
                 type="date"
                 label={t("nutrition.day")}
                 value={day}
                 onChange={(event) => {
-                  if (event.target.value) {
+                  if (event.target.value)
                     setSearch({ date: event.target.value }, { replace: true });
-                    setFoodEdit(undefined);
-                    setFoodDelete("");
-                  }
                 }}
               />
             </div>
             <div className="actions">
-              <Button onClick={() => setFoodEdit("new")}>
-                {t("nutrition.add")}
-              </Button>
               <Button
                 variant="outline"
                 aria-expanded={targetsOpen}
@@ -183,19 +165,6 @@ export function TraineePage({ actor }: { actor: string }) {
                 {t("nutrition.manageTargets")}
               </Button>
             </div>
-            {foodEdit && (
-              <DiaryEditor
-                key={foodEdit === "new" ? day : foodEdit.id}
-                existing={foodEdit === "new" ? undefined : foodEdit}
-                id={actor}
-                subject={subject}
-                day={day}
-                today={today}
-                zone={member.data?.timezone ?? "Europe/Brussels"}
-                onSaved={refresh}
-                onClose={() => setFoodEdit(undefined)}
-              />
-            )}
             {targetsOpen && (
               <TargetsPanel
                 id={subject}
@@ -206,49 +175,17 @@ export function TraineePage({ actor }: { actor: string }) {
                 onClose={() => setTargetsOpen(false)}
               />
             )}
-            {deleteFood.isError && (
-              <Notice tone="error">{t("common.error")}</Notice>
-            )}
             {data.data.food.length === 0 && (
               <p className="muted">{t("nutrition.noEntry")}</p>
             )}
             {data.data.food.map((entry) => (
-              <div key={entry.id} className="small-record heading-actions">
-                <div>
-                  <strong>{entry.title}</strong>
-                  <p className="muted">
-                    {entry.logged_time.slice(0, 5)} ·{" "}
-                    <DiaryAmount entry={entry} /> ·{" "}
-                    {t("nutrition." + entry.status)}
-                  </p>
-                </div>
-                {foodDelete === entry.id ? (
-                  <div className="actions">
-                    <p>{t("nutrition.remove")}</p>
-                    <Button
-                      variant="outline"
-                      disabled={deleteFood.isPending}
-                      onClick={() => deleteFood.mutate(entry.id)}
-                    >
-                      {t("common.delete")}
-                    </Button>
-                    <Button variant="ghost" onClick={() => setFoodDelete("")}>
-                      {t("common.cancel")}
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="actions">
-                    <Button variant="ghost" onClick={() => setFoodEdit(entry)}>
-                      {t("common.edit")}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      onClick={() => setFoodDelete(entry.id)}
-                    >
-                      {t("common.delete")}
-                    </Button>
-                  </div>
-                )}
+              <div key={entry.id} className="small-record">
+                <strong>{entry.title}</strong>
+                <p className="muted">
+                  {entry.logged_time.slice(0, 5)} ·{" "}
+                  <DiaryAmount entry={entry} /> ·{" "}
+                  {t("nutrition." + entry.status)}
+                </p>
               </div>
             ))}
           </section>

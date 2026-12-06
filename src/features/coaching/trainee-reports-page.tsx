@@ -37,8 +37,8 @@ export function TraineeReportsPage({ actor }: { actor: string }) {
               {t("common.retry")}
             </Button>
           )}
-          <Link className="text-link" to="/coaching">
-            {t("coaching.connections")}
+          <Link className="text-link" to="/my-trainees">
+            {t("coaching.myTrainees")}
           </Link>
         </div>
       </div>
@@ -46,7 +46,7 @@ export function TraineeReportsPage({ actor }: { actor: string }) {
 
   return (
     <div className="page-stack">
-      <Link className="text-link" to={"/coaching/" + relation}>
+      <Link className="text-link" to={"/my-trainees/" + relation}>
         {t("coaching.traineeOverview")}
       </Link>
       <Notice>{t("coaching.viewing", { name: profile.display_name })}</Notice>

@@ -19,9 +19,23 @@ const eventLabels: Record<Notification["event"], string> = {
   program_assigned: "coaching.programAssigned",
   trainer_diary_changed: "coaching.diaryChanged",
   trainer_targets_changed: "coaching.targetsChanged",
+  coaching_video_requested: "coaching.noticeVideoRequested",
+  coaching_video_replied: "coaching.noticeVideoReplied",
 };
 
-function destination(event: Notification["event"]) {
+type NotificationRow = Awaited<ReturnType<typeof notifications>>[number];
+
+function destination(row: NotificationRow, viewer: string) {
+  const { event, coaching_video_id, coaching_videos: video } = row;
+  if (
+    event === "coaching_video_requested" ||
+    event === "coaching_video_replied"
+  ) {
+    if (!coaching_video_id || !video?.trainer_relationships) return null;
+    return video.trainer_relationships.trainee_id === viewer
+      ? `/coaching?view=videos&video=${coaching_video_id}`
+      : `/my-trainees/${video.relationship_id}?video=${coaching_video_id}`;
+  }
   if (event === "cancelled") return "/coaching?view=archived";
   if (event === "trainer_applied") return "/administration";
   if (event === "program_assigned") return "/programs";
@@ -40,6 +54,7 @@ export function NotificationsPage({ id }: { id: string }) {
   const query = useQuery({
     queryKey: [...key, offset],
     queryFn: () => notifications(id, offset),
+    refetchInterval: 30000,
   });
   const formatter = new Intl.DateTimeFormat(i18n.language, {
     dateStyle: "medium",
@@ -80,49 +95,56 @@ export function NotificationsPage({ id }: { id: string }) {
       {query.isSuccess && !query.data.length && (
         <p className="muted">{t("coaching.noNotifications")}</p>
       )}
-      {query.data?.map((row) => (
-        <article className="panel heading-actions" key={row.id}>
-          <div>
-            <h2>
-              <Link className="text-link" to={destination(row.event)}>
-                {t(eventLabels[row.event])}
-              </Link>
-            </h2>
-            <time className="muted" dateTime={row.created_at}>
-              {formatter.format(new Date(row.created_at))}
-            </time>
-          </div>
-          <div className="actions">
-            {!row.read_at && (
-              <Button
-                variant="outline"
-                onClick={() => mutation.mutate({ read: row.id })}
-                disabled={mutation.isPending}
-              >
-                {t("coaching.markRead")}
-              </Button>
-            )}
-            {remove === row.id ? (
-              <>
+      {query.data?.map((row) => {
+        const path = destination(row, id);
+        return (
+          <article className="panel heading-actions" key={row.id}>
+            <div>
+              <h2>
+                {path ? (
+                  <Link className="text-link" to={path}>
+                    {t(eventLabels[row.event])}
+                  </Link>
+                ) : (
+                  t(eventLabels[row.event])
+                )}
+              </h2>
+              <time className="muted" dateTime={row.created_at}>
+                {formatter.format(new Date(row.created_at))}
+              </time>
+            </div>
+            <div className="actions">
+              {!row.read_at && (
                 <Button
                   variant="outline"
+                  onClick={() => mutation.mutate({ read: row.id })}
                   disabled={mutation.isPending}
-                  onClick={() => mutation.mutate({ remove: row.id })}
                 >
+                  {t("coaching.markRead")}
+                </Button>
+              )}
+              {remove === row.id ? (
+                <>
+                  <Button
+                    variant="outline"
+                    disabled={mutation.isPending}
+                    onClick={() => mutation.mutate({ remove: row.id })}
+                  >
+                    {t("common.delete")}
+                  </Button>
+                  <Button variant="ghost" onClick={() => setRemove("")}>
+                    {t("common.cancel")}
+                  </Button>
+                </>
+              ) : (
+                <Button variant="ghost" onClick={() => setRemove(row.id)}>
                   {t("common.delete")}
                 </Button>
-                <Button variant="ghost" onClick={() => setRemove("")}>
-                  {t("common.cancel")}
-                </Button>
-              </>
-            ) : (
-              <Button variant="ghost" onClick={() => setRemove(row.id)}>
-                {t("common.delete")}
-              </Button>
-            )}
-          </div>
-        </article>
-      ))}
+              )}
+            </div>
+          </article>
+        );
+      })}
       {query.isSuccess && (offset > 0 || query.data.length === 25) && (
         <div className="actions">
           <Button

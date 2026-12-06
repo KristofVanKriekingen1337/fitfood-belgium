@@ -26,7 +26,7 @@ An eligible signed-in user can act as a trainee for their own data. Trainer and 
 | Private coaching notes | No trainee access | — | C/R/U/D by author with active accepted relationship | — | — |
 | Trainee coaching info | C/R/U of own info and C/R/D of per-relationship shares | — | R only when explicitly shared on the current accepted relationship | — | — |
 | Coaching videos and replies | Trainee C/R/D of own threads. Both participants C of own replies while active. Trainee retains R of conversation after disconnecting. | — | R of threads and replies addressed to the trainer, C of own replies while active | — | — |
-| Notifications | R, mark read and delete own | — | Same rights to own notifications | — | — |
+| Notifications | R, mark read and delete own. Video notifications also require the current active relationship. | — | Same rights to own notifications | — | — |
 | Audit records and support grants | R of filtered changes affecting the account | — | Same rights to changes affecting their own data | R of minimal audit fields, controlled grant review | R of own grant scope and expiry |
 | Data export and account deletion | Request own export or request deletion with confirmation and reauthentication | — | — | Use administrative account status workflows | — |
 
@@ -34,7 +34,7 @@ Unauthenticated visitors can load the site, read public legal pages and use Auth
 
 Trainer privileges require an approved trainer role and current active status for both participants, plus a matching accepted relationship. Withdrawing any prerequisite removes access from fresh database operations after the change commits. Disconnecting one trainer preserves access for other eligible trainers. Former-trainer notifications can retain a generic outcome where appropriate. Gate detailed content and target links by current relationship access.
 
-Keep coaching info and video conversations out of the trainer directory, support grants, and notification or audit payloads. Treat the YouTube identifier as private app data. Load YouTube's privacy-enhanced embed on explicit playback. YouTube controls access outside FitFood, so a copied Unlisted link remains usable according to the uploader's YouTube settings.
+Keep coaching info and video conversations out of the trainer directory, support grants, and notification or audit payloads. Video notifications store a generic event and a protected reference to the thread. Treat the YouTube identifier as private app data. Playback opens on YouTube in a new tab. YouTube controls access outside FitFood, so a copied Unlisted link remains usable according to the uploader's YouTube settings.
 
 ## Enforcement
 

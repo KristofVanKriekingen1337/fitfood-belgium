@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useSearchParams } from "react-router";
+import { Navigate, useSearchParams } from "react-router";
+import { z } from "zod";
 import { Avatar, Button, Field, Notice, Spinner } from "@/shared/ui";
 import { changeCoaching, connections, directory, requestCoaching } from "./api";
 import type { Relationship } from "./api";
@@ -63,6 +64,7 @@ export function CoachingPage({
       : (relatives.data?.filter(
           (row) =>
             !isArchived(row) &&
+            !(row.trainer_id === id && row.status === "accepted") &&
             (!term ||
               normalizeSearch(row.display_name).includes(term) ||
               normalizeSearch(row.username).includes(term)),
@@ -93,7 +95,11 @@ export function CoachingPage({
           queryKey: ["coaching-info-shares", id],
         });
       }
-      await client.invalidateQueries({ queryKey: key });
+      await Promise.all([
+        client.invalidateQueries({ queryKey: key }),
+        client.invalidateQueries({ queryKey: ["my-trainees", id] }),
+        client.invalidateQueries({ queryKey: ["notifications", id] }),
+      ]);
     },
     onError: () => client.invalidateQueries({ queryKey: key }),
   });
@@ -116,6 +122,13 @@ export function CoachingPage({
       >
         {t("coaching.cancelRequest")}
       </Button>
+    );
+  }
+
+  const legacyVideoRelationship = z.uuid().safeParse(params.get("connection"));
+  if (trainer && view === "videos" && legacyVideoRelationship.success) {
+    return (
+      <Navigate to={`/my-trainees/${legacyVideoRelationship.data}`} replace />
     );
   }
 
@@ -160,10 +173,8 @@ export function CoachingPage({
       )}
       {view === "videos" && relatives.isSuccess && (
         <VideoFeedback
-          key={params.get("connection") ?? ""}
           actor={id}
           connections={relatives.data}
-          relationship={params.get("connection") ?? ""}
           timezone={timezone}
         />
       )}
@@ -311,14 +322,6 @@ export function CoachingPage({
                       {t("coaching.reject")}
                     </Button>
                   </>
-                )}
-                {row.status === "accepted" && myTrainee && trainer && (
-                  <Link
-                    className="button button-outline"
-                    to={"/coaching/" + row.id}
-                  >
-                    {t("coaching.view")}
-                  </Link>
                 )}
                 {row.status === "pending" &&
                   !myTrainee &&

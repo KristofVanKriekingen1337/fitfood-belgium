@@ -10,6 +10,7 @@ import {
   PanelLeftOpen,
   ShieldCheck,
   UserRound,
+  UsersRound,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
@@ -26,6 +27,7 @@ const links: {
   icon: LucideIcon;
   label: string;
   admin?: boolean;
+  trainer?: boolean;
   menuItem?: OptionalMenuItem;
 }[] = [
   { route: "/", icon: LayoutGrid, label: "nav.overview" },
@@ -35,6 +37,12 @@ const links: {
     label,
     menuItem: id,
   })),
+  {
+    route: "/my-trainees",
+    icon: UsersRound,
+    label: "coaching.myTrainees",
+    trainer: true,
+  },
   { route: "/notifications", icon: Bell, label: "coaching.notifications" },
   { route: "/profile", icon: UserRound, label: "nav.profile" },
   { route: "/privacy", icon: LockKeyhole, label: "privacy.title" },
@@ -118,8 +126,9 @@ export function Shell({
           <p className="nav-caption">{t("nav.main")}</p>
           {links
             .filter(
-              ({ admin, menuItem }) =>
+              ({ admin, trainer, menuItem }) =>
                 (!admin || account.admin) &&
+                (!trainer || account.trainer) &&
                 (!menuItem || !profile.hidden_menu_items?.includes(menuItem)),
             )
             .map(({ route, icon: Icon, label }) => (

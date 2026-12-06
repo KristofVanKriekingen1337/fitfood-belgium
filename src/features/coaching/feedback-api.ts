@@ -65,13 +65,22 @@ export function changeCoachingInfoShare(
   );
 }
 
-export async function getCoachingVideos(relationship: string, offset: number) {
+export async function getCoachingVideos(
+  actor: string,
+  relationship: string,
+  selected: string,
+  offset: number,
+) {
   const query = backend()
     .from("coaching_videos")
     .select("*, trainer_relationships!inner(trainee_id, status)");
+  const scoped = relationship
+    ? query.eq("relationship_id", relationship)
+    : query.eq("trainer_relationships.trainee_id", actor);
+  if (selected) return (await result(scoped.eq("id", selected))) ?? [];
   return (
     (await result(
-      (relationship ? query.eq("relationship_id", relationship) : query)
+      scoped
         .order("recorded_on", { ascending: false })
         .order("created_at", { ascending: false })
         .order("id")

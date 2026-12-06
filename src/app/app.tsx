@@ -7,7 +7,7 @@ import {
 } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { HashRouter, Navigate, Route, Routes } from "react-router";
+import { HashRouter, Navigate, Route, Routes, useLocation } from "react-router";
 import { getAccount, getProfile } from "@/features/account/api";
 import { ProfilePage } from "@/features/account/profile-page";
 import { AuthLayout, AuthPage } from "@/features/auth/auth-page";
@@ -82,6 +82,11 @@ const TraineePage = lazy(() =>
     default: module.TraineePage,
   })),
 );
+const MyTraineesPage = lazy(() =>
+  import("@/features/coaching/my-trainees-page").then((module) => ({
+    default: module.MyTraineesPage,
+  })),
+);
 const TraineeWorkoutPage = lazy(() =>
   import("@/features/coaching/trainee-workout-page").then((module) => ({
     default: module.TraineeWorkoutPage,
@@ -117,6 +122,16 @@ const PrivacyPage = lazy(() =>
     default: module.PrivacyPage,
   })),
 );
+
+function LegacyTraineeRoute() {
+  const { pathname, search } = useLocation();
+  return (
+    <Navigate
+      to={pathname.replace(/^\/coaching(?=\/)/, "/my-trainees") + search}
+      replace
+    />
+  );
+}
 
 function SignedIn({ id, onLogout }: { id: string; onLogout: () => void }) {
   const { t } = useTranslation();
@@ -241,19 +256,28 @@ function SignedIn({ id, onLogout }: { id: string; onLogout: () => void }) {
             }
           />
           {account.data.trainer && (
-            <Route path="coaching/:id" element={<TraineePage actor={id} />} />
-          )}
-          {account.data.trainer && (
-            <Route
-              path="coaching/:relation/workouts/:id"
-              element={<TraineeWorkoutPage actor={id} />}
-            />
-          )}
-          {account.data.trainer && (
-            <Route
-              path="coaching/:relation/progress"
-              element={<TraineeReportsPage actor={id} />}
-            />
+            <>
+              <Route
+                path="my-trainees"
+                element={<MyTraineesPage actor={id} />}
+              />
+              <Route
+                path="my-trainees/:id"
+                element={<TraineePage actor={id} />}
+              />
+              <Route
+                path="my-trainees/:relation/workouts/:id"
+                element={<TraineeWorkoutPage actor={id} />}
+              />
+              <Route
+                path="my-trainees/:relation/progress"
+                element={<TraineeReportsPage actor={id} />}
+              />
+              <Route
+                path="coaching/:relation/*"
+                element={<LegacyTraineeRoute />}
+              />
+            </>
           )}
           <Route path="notifications" element={<NotificationsPage id={id} />} />
           <Route

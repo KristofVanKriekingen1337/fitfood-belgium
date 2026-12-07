@@ -1,4 +1,6 @@
 import { FunctionsHttpError } from "@supabase/supabase-js";
+import { diaryTheme } from "@/features/nutrition/diary-theme";
+import type { DiaryTheme } from "@/features/nutrition/diary-theme";
 import { backend, result } from "@/shared/backend";
 import type { Language } from "@/shared/i18n";
 import type { OptionalMenuItem } from "@/shared/menu-items";
@@ -142,6 +144,14 @@ export function saveProfile(values: ProfileValues, onboarding: boolean) {
 
 export function saveMenuPreferences(hidden: OptionalMenuItem[]) {
   return result(backend().rpc("save_hidden_menu_items", { p_hidden: hidden }));
+}
+
+export function saveDiaryTheme(theme: DiaryTheme) {
+  return result(
+    backend().auth.updateUser({
+      data: { diary_theme: diaryTheme.parse(theme) },
+    }),
+  );
 }
 
 export async function listApplications(offset: number, applicant: string) {

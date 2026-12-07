@@ -675,6 +675,7 @@ User profiles contain:
 - Notification preferences.
 - Dashboard preferences.
 - Visibility preferences for optional navigation links.
+- Food diary appearance preference.
 - Gamification preferences.
 
 Members can show or hide Food diary, Food database, Meals, Daily habits, Training programs, Workout history, Exercises, Progress, Goals, Achievements, and Coaching in the navigation menu. Preferences apply across devices and do not change access to those features or remove saved data.
@@ -964,6 +965,8 @@ Notify users when their trainer modifies a target.
 ## 21. Daily food diary
 
 Create a daily food diary.
+
+Members can switch between Basic Theme and Fancy Theme in Profile. Basic Theme is the default and uses the existing layout. Fancy Theme shows calories and macro progress, entry shortcuts and daily targets in a dashboard layout. The selected theme follows the account across devices. Both themes use the same diary entries, targets, water log and day tags.
 
 Users can navigate to any date, including historical and future dates.
 

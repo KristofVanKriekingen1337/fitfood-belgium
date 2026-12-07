@@ -12,11 +12,13 @@ export function WaterPanel({
   day,
   entries,
   target,
+  fancy = false,
 }: {
   owner: string;
   day: string;
   entries: WaterEntry[];
   target?: number | null;
+  fancy?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const client = useQueryClient();
@@ -40,22 +42,11 @@ export function WaterPanel({
       await client.invalidateQueries({ queryKey: ["water", owner] });
     },
   });
-  return (
-    <section className="panel form-stack">
-      <div className="heading-actions">
-        <h2>
-          <Droplets className="inline-icon" size={20} aria-hidden="true" />
-          {t("nutrition.water")}
-        </h2>
-        <strong>{entries.length ? format(total) + " ml" : "—"}</strong>
-      </div>
-      {target != null && (
-        <span className="muted">
-          {t("nutrition.targetValue", { value: format(target) + " ml" })}
-        </span>
-      )}
+  const amounts = fancy ? [500, 750, 1000] : [250, 500, 750, 1000];
+  const controls = (
+    <>
       <div className="actions">
-        {[250, 500, 750, 1000].map((ml) => (
+        {amounts.map((ml) => (
           <Button
             variant="outline"
             key={ml}
@@ -108,7 +99,9 @@ export function WaterPanel({
       {entries.length === 0 && (
         <p className="muted">{t("nutrition.waterEmpty")}</p>
       )}
-      {mutation.isError && <Notice tone="error">{t("common.error")}</Notice>}
+      {!fancy && mutation.isError && (
+        <Notice tone="error">{t("common.error")}</Notice>
+      )}
       {entries.map((item) => (
         <div key={item.id} className="heading-actions small-record">
           <span>{format(item.millilitres)} ml</span>
@@ -144,6 +137,53 @@ export function WaterPanel({
           )}
         </div>
       ))}
+    </>
+  );
+  return (
+    <section
+      className={fancy ? "panel form-stack fancy-water" : "panel form-stack"}
+    >
+      <div className="heading-actions">
+        <h2>
+          <Droplets className="inline-icon" size={20} aria-hidden="true" />
+          {t("nutrition.water")}
+        </h2>
+        <strong>{entries.length || fancy ? format(total) + " ml" : "—"}</strong>
+      </div>
+      {target != null && (
+        <span className="muted">
+          {t("nutrition.targetValue", { value: format(target) + " ml" })}
+        </span>
+      )}
+      {fancy ? (
+        <>
+          {target != null && target > 0 && (
+            <progress
+              aria-label={t("nutrition.water")}
+              max={target}
+              value={Math.min(total, target)}
+            />
+          )}
+          <div>
+            <Button
+              variant="outline"
+              disabled={mutation.isPending}
+              onClick={() => mutation.mutate({ ml: 250 })}
+            >
+              + {format(250)} ml
+            </Button>
+          </div>
+          {mutation.isError && (
+            <Notice tone="error">{t("common.error")}</Notice>
+          )}
+          <details>
+            <summary>{t("nutrition.manageWater")}</summary>
+            <div className="form-stack">{controls}</div>
+          </details>
+        </>
+      ) : (
+        controls
+      )}
     </section>
   );
 }

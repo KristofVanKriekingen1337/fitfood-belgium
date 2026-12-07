@@ -1,12 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check } from "lucide-react";
+import { Check, Tag } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button, Notice, Spinner } from "@/shared/ui";
 import { diaryDayTags, setDiaryDayTag } from "./api";
 import { diaryDayTagOptions } from "./model";
 import type { DiaryDayTag } from "./model";
 
-export function DiaryDayTags({ owner, day }: { owner: string; day: string }) {
+export function DiaryDayTags({
+  owner,
+  day,
+  fancy = false,
+}: {
+  owner: string;
+  day: string;
+  fancy?: boolean;
+}) {
   const { t } = useTranslation();
   const client = useQueryClient();
   const queryKey = ["diary-day-tags", owner, day];
@@ -26,8 +34,14 @@ export function DiaryDayTags({ owner, day }: { owner: string; day: string }) {
   });
 
   return (
-    <section className="panel form-stack" aria-label={t("nutrition.dayTags")}>
-      <h2>{t("nutrition.dayTags")}</h2>
+    <section
+      className={fancy ? "panel form-stack fancy-tags" : "panel form-stack"}
+      aria-label={t("nutrition.dayTags")}
+    >
+      <h2>
+        {fancy && <Tag className="inline-icon" size={20} aria-hidden="true" />}
+        {t("nutrition.dayTags")}
+      </h2>
       {tags.isPending && <Spinner />}
       {tags.isError && (
         <div className="actions">

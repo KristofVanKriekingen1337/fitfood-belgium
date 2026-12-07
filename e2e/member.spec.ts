@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test as base } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import type { Relationship } from "../src/features/coaching/api";
 import type { GoalSummary } from "../src/features/engagement/api";
 import type { FoodInput } from "../src/features/food/model";
@@ -12,13 +13,15 @@ const test = base.extend<{
   admin: boolean;
   trainer: boolean;
   language: "en" | "nl";
+  diaryTheme: string | undefined;
 }>({
   admin: [false, { option: true }],
   trainer: [false, { option: true }],
   language: ["en", { option: true }],
+  diaryTheme: [undefined, { option: true }],
 });
 
-test.beforeEach(async ({ page, admin, trainer, language }) => {
+test.beforeEach(async ({ page, admin, trainer, language, diaryTheme }) => {
   const enc = (value: object) =>
     Buffer.from(JSON.stringify(value)).toString("base64url");
   const user = {
@@ -26,7 +29,7 @@ test.beforeEach(async ({ page, admin, trainer, language }) => {
     email: "member@example.test",
     aud: "authenticated",
     role: "authenticated",
-    user_metadata: {},
+    user_metadata: { diary_theme: diaryTheme },
     app_metadata: {},
     created_at: "2026-01-01T00:00:00Z",
   };
@@ -51,9 +54,20 @@ test.beforeEach(async ({ page, admin, trainer, language }) => {
         status: 204,
         headers: {
           ...headers,
-          "access-control-allow-methods": "GET,POST,PATCH,DELETE,HEAD,OPTIONS",
+          "access-control-allow-methods":
+            "GET,POST,PUT,PATCH,DELETE,HEAD,OPTIONS",
         },
       });
+      return;
+    }
+    if (url.pathname === "/auth/v1/user") {
+      if (request.method() === "PUT") {
+        expect(request.headers().authorization).toBe(`Bearer ${accessToken}`);
+        const { data } = request.postDataJSON();
+        expect(data.diary_theme).toMatch(/^(basic|fancy)$/);
+        user.user_metadata.diary_theme = data.diary_theme;
+      }
+      await route.fulfill({ headers, json: user });
       return;
     }
     if (url.pathname === "/auth/v1/token") {
@@ -351,6 +365,200 @@ test("signs in, navigates the member dashboard and loads a dated diary link", as
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
     .analyze();
   expect(result.violations).toEqual([]);
+});
+
+test("saves either diary theme in Profile and keeps the selected layout on reload", async ({
+  page,
+}) => {
+  let failSave = true;
+  await page.route("**/auth/v1/user", async (route) => {
+    if (route.request().method() !== "PUT" || !failSave)
+      return route.fallback();
+    failSave = false;
+    await route.fulfill({
+      status: 422,
+      headers: { "access-control-allow-origin": "*" },
+      json: { msg: "Fixture save error" },
+    });
+  });
+  await page.goto("./#/profile");
+  const form = page.getByRole("form", { name: "Food diary appearance" });
+  const theme = form.getByLabel("Food diary theme");
+  const save = form.getByRole("button", { name: "Save diary theme" });
+  await expect(theme).toHaveValue("basic");
+  await expect(save).toBeDisabled();
+  await theme.selectOption("fancy");
+  await save.click();
+  await expect(form.getByRole("alert")).toBeVisible();
+  await expect(theme).toHaveValue("fancy");
+  await save.focus();
+  await page.keyboard.press("Enter");
+  await expect(form.getByRole("status")).toHaveText("Food diary theme saved.");
+
+  await page.goto("./#/diary?date=2026-02-13");
+  await expect(page.getByRole("heading", { name: "Macros" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Macros" })).toBeVisible();
+  await expect(page.getByLabel("Diary date")).toHaveValue("2026-02-13");
+  await page.goto("./#/profile");
+  await expect(theme).toHaveValue("fancy");
+  await theme.selectOption("basic");
+  await save.click();
+  await expect(form.getByRole("status")).toHaveText("Food diary theme saved.");
+  await page.goto("./#/diary?date=2026-02-13");
+  await expect(
+    page.getByRole("heading", { name: "Daily nutrition" }),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Macros" })).toHaveCount(0);
+});
+
+test.describe("Fancy diary dashboard", () => {
+  test.use({ diaryTheme: "fancy" });
+
+  test("shows consumed progress, opens logging shortcuts and fits the viewport", async ({
+    page,
+  }) => {
+    const values = {
+      kcal: 400,
+      protein: 25,
+      carbs: 50,
+      fat: 10,
+      saturated: 2,
+      unsaturated: 8,
+    };
+    const entry = {
+      id: "fixture-consumed",
+      title: "Lentil bowl",
+      logged_time: "12:00",
+      status: "consumed",
+      origin: "custom",
+      unit: "portion",
+      quantity: 2,
+      values_per_unit: values,
+    };
+    const targets = {
+      kcal: 2000,
+      protein: 100,
+      carbs: 200,
+      fat: 75,
+      water: 2000,
+      saturated: 20,
+      unsaturated: null,
+    };
+    const water = [{ id: "fixture-water", millilitres: 500 }];
+    await page.route(
+      /127\.0\.0\.1:54321\/rest\/v1\/(nutrition_targets|diary_entries|water_entries)(?:\?|$)/,
+      async (route) => {
+        const request = route.request();
+        if (request.method() === "OPTIONS") return route.fallback();
+        const path = new URL(request.url()).pathname;
+        const headers = { "access-control-allow-origin": "*" };
+        if (path.endsWith("nutrition_targets")) {
+          return route.fulfill({ headers, json: { targets } });
+        }
+        if (path.endsWith("diary_entries")) {
+          return route.fulfill({
+            headers,
+            json: [
+              entry,
+              {
+                ...entry,
+                id: "fixture-planned",
+                title: "Tomorrow’s oats",
+                status: "planned",
+              },
+            ],
+          });
+        }
+        if (request.method() === "POST") {
+          expect(request.postDataJSON()).toEqual({
+            logged_on: "2026-02-13",
+            millilitres: 250,
+          });
+          water.push({ id: "fixture-water-added", millilitres: 250 });
+          return route.fulfill({ headers, status: 201 });
+        }
+        return route.fulfill({ headers, json: water });
+      },
+    );
+    await page.goto("./#/diary?date=2026-02-13");
+    const nutrition = page.getByRole("region", { name: "Daily nutrition" });
+    await expect(
+      nutrition.getByText("800 kcal", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      nutrition.getByRole("progressbar", { name: "Protein" }),
+    ).toHaveAttribute("value", "50");
+    await expect(
+      page
+        .getByRole("article")
+        .filter({ hasText: "Lentil bowl" })
+        .getByText("800 kcal"),
+    ).toBeVisible();
+    await expect(page.getByText("Tomorrow’s oats")).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Daily targets", exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("progressbar", { name: "Water" }),
+    ).toHaveAttribute("value", "500");
+    await page.getByRole("button", { name: "+ 250 ml", exact: true }).click();
+    await expect(
+      page.getByRole("progressbar", { name: "Water" }),
+    ).toHaveAttribute("value", "750");
+    await page.getByText("Manage water entries", { exact: true }).click();
+    await expect(
+      page.getByLabel("Water amount (ml)", { exact: true }),
+    ).toBeVisible();
+    await page.getByText("Manage water entries", { exact: true }).click();
+
+    for (const [label, origin] of [
+      ["Log a meal", "meal"],
+      ["Log a one-time entry", "custom"],
+    ] as const) {
+      const shortcut = page.getByRole("button", { name: label, exact: true });
+      await shortcut.focus();
+      await page.keyboard.press("Enter");
+      await expect(
+        page.getByRole("heading", { name: "Log food", exact: true }),
+      ).toBeFocused();
+      await expect(page.getByLabel("Entry type")).toHaveValue(origin);
+      await page.getByRole("button", { name: "Cancel", exact: true }).click();
+      await expect(shortcut).toBeFocused();
+    }
+
+    expect(
+      await page
+        .locator("body")
+        .evaluate((body) => body.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+    const result = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+      .analyze();
+    expect(result.violations).toEqual([]);
+  });
+});
+
+test.describe("Dutch diary preferences", () => {
+  test.use({ language: "nl", diaryTheme: "invalid" });
+
+  test("falls back to Basic and offers both theme names in Dutch", async ({
+    page,
+  }) => {
+    await page.goto("./#/profile");
+    const theme = page.getByLabel("Thema voor voedingsdagboek");
+    await expect(theme).toHaveValue("basic");
+    await expect(theme.getByRole("option", { name: "Basisthema" })).toHaveCount(
+      1,
+    );
+    await expect(
+      theme.getByRole("option", { name: "Uitgebreid thema" }),
+    ).toHaveCount(1);
+    await page.goto("./#/diary");
+    await expect(
+      page.getByRole("heading", { name: "Dagelijkse voeding" }),
+    ).toBeVisible();
+  });
 });
 
 test.describe("exercise catalog permissions", () => {
@@ -1352,9 +1560,16 @@ test("confirms account deletion from Profile and handles a stale session", async
   expect(deletionRequests).toBe(2);
 });
 
-test("logs and edits portions and measured weight on a tagged diary date", async ({
-  page,
-}) => {
+for (const theme of ["basic", "fancy"] as const) {
+  test.describe(`${theme} Food Diary`, () => {
+    test.use({ diaryTheme: theme });
+    test("logs and edits portions and measured weight on a tagged diary date", async ({
+      page,
+    }) => exerciseDatedDiary(page, theme));
+  });
+}
+
+async function exerciseDatedDiary(page: Page, theme: "basic" | "fancy") {
   const foodId = "45000000-0000-4000-8000-000000000002";
   const foodName = "Fixture chocolate bites";
   let savedFood: FoodInput | undefined;
@@ -1464,12 +1679,18 @@ test("logs and edits portions and measured weight on a tagged diary date", async
   await expect(workEvent).toHaveAttribute("aria-pressed", "true");
   await expect(sick).toHaveAttribute("aria-pressed", "true");
 
-  const log = page.getByRole("button", { name: "Log food" });
+  const log = page.getByRole("button", {
+    name: theme === "fancy" ? "Search foods" : "Log food",
+    exact: true,
+  });
   const diaryEditorHeading = page.getByRole("heading", {
     name: "Log food",
     exact: true,
   });
-  const save = page.getByRole("button", { name: "Save changes", exact: true });
+  const save = page.getByRole("button", {
+    name: "Save changes",
+    exact: true,
+  });
   const pick = page.getByRole("button", { name: foodName });
   const size = page.getByLabel("Size", { exact: true });
   const portions = page.getByLabel("Portions", { exact: true });
@@ -1527,4 +1748,4 @@ test("logs and edits portions and measured weight on a tagged diary date", async
   await sick.click();
   await expect(sick).toHaveAttribute("aria-pressed", "false");
   await expect(workEvent).toHaveAttribute("aria-pressed", "true");
-});
+}

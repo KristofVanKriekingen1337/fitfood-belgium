@@ -18,6 +18,8 @@ import { foodMeasurement, localClock } from "./model";
 
 export function DiaryEditor({
   existing,
+  initialOrigin = "food",
+  headingRef,
   id,
   today,
   day,
@@ -26,6 +28,8 @@ export function DiaryEditor({
   onSaved,
 }: {
   existing?: DiaryEntry;
+  initialOrigin?: DiaryDraft["origin"];
+  headingRef?: (heading: HTMLHeadingElement | null) => void;
   id: string;
   today: string;
   day: string;
@@ -35,7 +39,7 @@ export function DiaryEditor({
 }) {
   const { i18n, t } = useTranslation();
   const [origin, setOrigin] = useState<DiaryDraft["origin"]>(
-    existing?.origin ?? "food",
+    existing?.origin ?? initialOrigin,
   );
   const [food, setFood] = useState<Food>();
   const [sizeName, setSizeName] = useState("");
@@ -161,7 +165,9 @@ export function DiaryEditor({
 
   return (
     <form className="panel form-panel form-stack" onSubmit={submit}>
-      <h2>{existing ? existing.title : t("nutrition.add")}</h2>
+      <h2 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
+        {existing ? existing.title : t("nutrition.add")}
+      </h2>
       {!existing && (
         <Select
           label={t("nutrition.source")}

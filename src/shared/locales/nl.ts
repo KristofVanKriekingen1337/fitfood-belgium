@@ -121,6 +121,13 @@ const nl: typeof en = {
   account: {
     title: "Profiel",
     subtitle: "Beheer je identiteit en weergavevoorkeuren.",
+    diaryAppearance: "Weergave van je voedingsdagboek",
+    diaryTheme: "Thema voor voedingsdagboek",
+    diaryThemeHelp: "Kies hoe je eigen dagboek eruitziet op al je apparaten.",
+    diaryThemeBasic: "Basisthema",
+    diaryThemeFancy: "Uitgebreid thema",
+    saveDiaryTheme: "Dagboekthema opslaan",
+    diaryThemeSaved: "Thema voor je voedingsdagboek opgeslagen.",
     menuVisibility: "Zichtbaarheid van menu-items",
     menuVisibilityHelp: "Kies welke functies je in je menu wilt tonen.",
     menuVisibilitySaved: "Menuvoorkeuren opgeslagen.",

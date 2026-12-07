@@ -17,6 +17,8 @@ import {
   restoreSession,
 } from "@/features/auth/session";
 import { Dashboard } from "@/features/dashboard/dashboard";
+import { diaryTheme } from "@/features/nutrition/diary-theme";
+import type { DiaryTheme } from "@/features/nutrition/diary-theme";
 import { supabase } from "@/shared/backend";
 import { setLanguage } from "@/shared/i18n";
 import { Button, Notice, Spinner } from "@/shared/ui";
@@ -133,7 +135,15 @@ function LegacyTraineeRoute() {
   );
 }
 
-function SignedIn({ id, onLogout }: { id: string; onLogout: () => void }) {
+function SignedIn({
+  id,
+  theme,
+  onLogout,
+}: {
+  id: string;
+  theme: DiaryTheme;
+  onLogout: () => void;
+}) {
   const { t } = useTranslation();
   const client = useQueryClient();
   const account = useQuery({
@@ -215,13 +225,22 @@ function SignedIn({ id, onLogout }: { id: string; onLogout: () => void }) {
           <Route index element={<Dashboard profile={profile.data} />} />
           <Route
             path="profile"
-            element={<ProfilePage profile={profile.data} onSaved={save} />}
+            element={
+              <ProfilePage
+                profile={profile.data}
+                theme={theme}
+                onSaved={save}
+              />
+            }
           />
           <Route
             path="foods"
             element={<FoodPage id={id} admin={account.data.admin} />}
           />
-          <Route path="diary" element={<DiaryPage profile={profile.data} />} />
+          <Route
+            path="diary"
+            element={<DiaryPage profile={profile.data} theme={theme} />}
+          />
           <Route path="meals" element={<MealsPage id={id} />} />
           <Route
             path="habits"
@@ -373,6 +392,9 @@ function SessionRoutes() {
         <SignedIn
           key={session.user.id}
           id={session.user.id}
+          theme={diaryTheme
+            .catch("basic")
+            .parse(session.user.user_metadata?.diary_theme)}
           onLogout={() => void logout()}
         />
       </>

@@ -119,6 +119,13 @@ export default {
   account: {
     title: "Profile",
     subtitle: "Manage your identity and display preferences.",
+    diaryAppearance: "Food diary appearance",
+    diaryTheme: "Food diary theme",
+    diaryThemeHelp: "Choose how your personal diary looks across devices.",
+    diaryThemeBasic: "Basic Theme",
+    diaryThemeFancy: "Fancy Theme",
+    saveDiaryTheme: "Save diary theme",
+    diaryThemeSaved: "Food diary theme saved.",
     menuVisibility: "Menu visibility",
     menuVisibilityHelp: "Select the features you want to show in your menu.",
     menuVisibilitySaved: "Menu preferences saved.",

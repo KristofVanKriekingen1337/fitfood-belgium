@@ -26,7 +26,7 @@ import {
 import { DiaryEditor } from "./diary-editor";
 import { DiaryDayTags } from "./diary-day-tags";
 import { DiaryAmount } from "./diary-amount";
-import type { DiaryTheme } from "./diary-theme";
+import type { AppearanceTheme } from "@/shared/appearance-theme";
 import {
   FancyDiaryEntryNutrition,
   FancyDiaryNutrition,
@@ -47,7 +47,7 @@ export function DiaryPage({
   theme,
 }: {
   profile: Profile;
-  theme: DiaryTheme;
+  theme: AppearanceTheme;
 }) {
   const { t, i18n } = useTranslation();
   const client = useQueryClient();
@@ -330,7 +330,7 @@ export function DiaryPage({
       {diary.data?.map((row) => (
         <article className="heading-actions small-record" key={row.id}>
           {fancy && (
-            <span className="fancy-entry-icon">
+            <span className="fancy-icon fancy-entry-icon">
               <Utensils size={18} aria-hidden="true" />
             </span>
           )}
@@ -403,7 +403,11 @@ export function DiaryPage({
   );
 
   return (
-    <div className={fancy ? "page-stack diary-fancy" : "page-stack"}>
+    <div
+      className={
+        fancy ? "page-stack fancy-workspace diary-fancy" : "page-stack"
+      }
+    >
       <header className="page-heading heading-actions">
         <div className={fancy ? "fancy-title" : undefined}>
           {fancy && (
@@ -426,7 +430,7 @@ export function DiaryPage({
         )}
       </header>
       {fancy ? (
-        <div className="fancy-diary-grid">
+        <div className="fancy-workspace-grid">
           <div className="fancy-column">
             <FancyDiaryNutrition
               totals={totals}

@@ -1,0 +1,73 @@
+:root:has(.fancy-workspace) {
+  background:
+    radial-gradient(ellipse at 98% 0%, #233724aa, transparent 26rem),
+    radial-gradient(ellipse at 88% 100%, #263c2888, transparent 22rem),
+    radial-gradient(ellipse at 0% 100%, #263c2870, transparent 22rem), #10131b;
+}
+
+.shell:has(.fancy-workspace) > .sidebar {
+  background: transparent;
+}
+
+.fancy-workspace {
+  --card: #1c202c;
+  --secondary: #333949;
+  --border: #3a4154;
+  --field-border: #656f85;
+  --muted: #bec4d0;
+  --fancy-pad: clamp(0.85rem, 1.65vw, 1.25rem);
+  gap: 1.15rem;
+}
+
+.fancy-workspace .panel {
+  background: linear-gradient(150deg, #252938, var(--card) 75%);
+  border-radius: 1rem;
+  padding: var(--fancy-pad);
+}
+
+.fancy-title {
+  display: flex;
+  gap: 0.9rem;
+  align-items: center;
+  min-width: 0;
+}
+
+.fancy-title h1 {
+  font-family: inherit;
+  font-size: clamp(1.75rem, 3vw, 2.45rem);
+  letter-spacing: -0.035em;
+}
+
+.fancy-title > span,
+.fancy-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  border-radius: 0.75rem;
+  color: #141d13;
+  background: linear-gradient(155deg, #b6fa70, #6bb642);
+}
+
+.fancy-title > span {
+  width: 3.2rem;
+  aspect-ratio: 1;
+}
+
+.fancy-workspace-grid,
+.fancy-column {
+  display: grid;
+  align-items: start;
+  align-content: start;
+  gap: 0.9rem;
+  min-width: 0;
+}
+
+.fancy-workspace-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 66rem) {
+  .fancy-workspace-grid {
+    grid-template-columns: minmax(0, 2.1fr) minmax(16rem, 1fr);
+  }
+}

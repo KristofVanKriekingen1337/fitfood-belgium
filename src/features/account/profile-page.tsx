@@ -3,13 +3,13 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
-import type { DiaryTheme } from "@/features/nutrition/diary-theme";
+import type { AppearanceTheme } from "@/shared/appearance-theme";
 import { languageFor, setLanguage } from "@/shared/i18n";
 import { Avatar, Button, Field, Notice, Select } from "@/shared/ui";
 import { AccountDeletion } from "./account-deletion";
 import { saveProfile } from "./api";
 import type { OwnProfile, ProfileValues } from "./api";
-import { DiaryThemePreference } from "./diary-theme-preference";
+import { AppearancePreference } from "./appearance-preference";
 import { MenuVisibility } from "./menu-visibility";
 
 const timezones = Array.from(
@@ -37,7 +37,7 @@ export function ProfilePage({
   onSaved,
 }: {
   profile?: OwnProfile;
-  theme?: DiaryTheme;
+  theme?: AppearanceTheme;
   onSaved: () => Promise<void>;
 }) {
   const { t, i18n } = useTranslation();
@@ -184,7 +184,7 @@ export function ProfilePage({
       </form>
       {profile && (
         <>
-          <DiaryThemePreference saved={theme} />
+          <AppearancePreference saved={theme} />
           <MenuVisibility
             key={profile.user_id}
             saved={profile.hidden_menu_items ?? []}

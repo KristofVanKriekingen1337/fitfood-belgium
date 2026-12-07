@@ -39,7 +39,7 @@ Use a collapsible desktop sidebar, touch-friendly mobile menu and narrow-screen 
 
 Default to English, metric units and Europe/Brussels. Store each user's selected English or Dutch locale, IANA timezone and display units. Use i18next for interface strings and locale-aware formatting for date, time and numeric output. Keep measurements in canonical metric units and use stable local dates for historical reporting.
 
-The personal Food Diary supports Basic and Fancy layouts. Store the cosmetic choice in Supabase Auth user metadata and validate it with a Basic fallback. Both layouts share the same diary queries, mutations and editor.
+Food Diary and Daily Habits share the Basic and Fancy appearance preference. Store the cosmetic choice in Supabase Auth user metadata and validate it with a Basic fallback. Both layouts use the same domain queries, mutations and editors.
 
 ## Testing and GitHub Actions
 

@@ -1,19 +1,19 @@
 import { useMutation } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { diaryTheme } from "@/features/nutrition/diary-theme";
-import type { DiaryTheme } from "@/features/nutrition/diary-theme";
+import { appearanceTheme } from "@/shared/appearance-theme";
+import type { AppearanceTheme } from "@/shared/appearance-theme";
 import { Button, Notice, Select } from "@/shared/ui";
-import { saveDiaryTheme } from "./api";
+import { saveAppearanceTheme } from "./api";
 
-export function DiaryThemePreference({ saved }: { saved: DiaryTheme }) {
+export function AppearancePreference({ saved }: { saved: AppearanceTheme }) {
   const { t } = useTranslation();
   const heading = useId();
   const help = useId();
-  const [draft, setDraft] = useState<DiaryTheme>();
+  const [draft, setDraft] = useState<AppearanceTheme>();
   const selected = draft ?? saved;
   const mutation = useMutation({
-    mutationFn: saveDiaryTheme,
+    mutationFn: saveAppearanceTheme,
     onSuccess: () => setDraft(undefined),
   });
 
@@ -28,32 +28,38 @@ export function DiaryThemePreference({ saved }: { saved: DiaryTheme }) {
       }}
     >
       <div>
-        <h2 id={heading}>{t("account.diaryAppearance")}</h2>
+        <h2 id={heading}>{t("account.appearance")}</h2>
         <p id={help} className="muted">
-          {t("account.diaryThemeHelp")}
+          {t("account.appearanceThemeHelp")}
         </p>
       </div>
       <Select
-        label={t("account.diaryTheme")}
+        label={t("account.appearanceTheme")}
         aria-describedby={help}
         value={selected}
         disabled={mutation.isPending}
         onChange={(event) => {
           mutation.reset();
-          setDraft(diaryTheme.parse(event.target.value));
+          setDraft(appearanceTheme.parse(event.target.value));
         }}
       >
-        <option value="basic">{t("account.diaryThemeBasic")}</option>
-        <option value="fancy">{t("account.diaryThemeFancy")}</option>
+        <option value="basic">{t("account.appearanceThemeBasic")}</option>
+        <option value="fancy">{t("account.appearanceThemeFancy")}</option>
       </Select>
       {mutation.isError && <Notice tone="error">{t("common.error")}</Notice>}
-      {mutation.isSuccess && <Notice>{t("account.diaryThemeSaved")}</Notice>}
+      {mutation.isSuccess && (
+        <Notice>{t("account.appearanceThemeSaved")}</Notice>
+      )}
       <div>
         <Button
           type="submit"
           disabled={selected === saved || mutation.isPending}
         >
-          {t(mutation.isPending ? "common.saving" : "account.saveDiaryTheme")}
+          {t(
+            mutation.isPending
+              ? "common.saving"
+              : "account.saveAppearanceTheme",
+          )}
         </Button>
       </div>
     </form>

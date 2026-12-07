@@ -6,6 +6,7 @@ import "@fontsource/barlow-condensed/800.css";
 import { App } from "./app/app";
 import "./shared/i18n";
 import "./styles.css";
+import "./shared/fancy-theme.css";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("FitFood requires a root element.");

@@ -415,6 +415,42 @@ test("saves either diary theme in Profile and keeps the selected layout on reloa
 test.describe("Fancy diary dashboard", () => {
   test.use({ diaryTheme: "fancy" });
 
+  test("extends the background across the viewport and navigation", async ({
+    page,
+    isMobile,
+  }) => {
+    if (!isMobile) await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.goto("./#/diary?date=2026-02-13");
+    await expect(page.getByRole("heading", { name: "Macros" })).toBeVisible();
+    const canvas = page.locator("html");
+    const main = page.getByRole("main");
+    const sidebar = page.getByRole("complementary");
+
+    await expect(canvas).toHaveCSS("background-image", /radial-gradient/);
+    await expect(main).toHaveCSS("background-image", "none");
+    if (isMobile) {
+      await expect(page.getByRole("banner")).toHaveCSS(
+        "background-color",
+        "rgba(0, 0, 0, 0)",
+      );
+      await page.getByRole("button", { name: "Open navigation" }).click();
+    }
+    await expect(sidebar).toBeVisible();
+    await expect(sidebar).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    expect(await canvas.evaluate((root) => root.scrollWidth)).toBe(
+      await page.evaluate(() => window.innerWidth),
+    );
+
+    await page
+      .getByRole("navigation", { name: "Workspace" })
+      .getByRole("link", { name: "Profile", exact: true })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: "Profile", exact: true }),
+    ).toBeVisible();
+    await expect(canvas).toHaveCSS("background-image", "none");
+  });
+
   test("shows consumed progress, opens logging shortcuts and fits the viewport", async ({
     page,
   }) => {

@@ -64,12 +64,16 @@ export async function streaks(day: string) {
   return (await result(backend().rpc("habit_streaks", { p_day: day }))) ?? [];
 }
 
-export function saveHabit(name: string, category: string, id?: string) {
+export function saveHabit(
+  name: string,
+  existing?: Pick<Habit, "id" | "category">,
+) {
   return result(
     backend().rpc("save_habit", {
-      p_id: id ?? null,
+      p_id: existing?.id ?? null,
       p_name: name,
-      p_category: category,
+      // The existing RPC still accepts categories. Preserve saved values when renaming.
+      p_category: existing?.category ?? "",
     }),
   );
 }

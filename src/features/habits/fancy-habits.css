@@ -21,10 +21,6 @@
   overflow-wrap: anywhere;
 }
 
-.fancy-habit-task small {
-  display: block;
-}
-
 .fancy-habit-task input {
   flex: none;
   width: 1.25rem;

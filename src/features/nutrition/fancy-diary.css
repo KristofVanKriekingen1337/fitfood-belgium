@@ -1,0 +1,328 @@
+.workspace-main:has(> .diary-fancy) {
+  background:
+    radial-gradient(ellipse at 98% 0%, #233724aa, transparent 26rem),
+    radial-gradient(ellipse at 88% 100%, #263c2888, transparent 22rem), #10131b;
+}
+
+.diary-fancy {
+  --card: #1c202c;
+  --secondary: #333949;
+  --border: #3a4154;
+  --field-border: #656f85;
+  --muted: #bec4d0;
+  --fancy-pad: clamp(0.85rem, 1.65vw, 1.25rem);
+  gap: 1.15rem;
+}
+
+.diary-fancy .panel {
+  background: linear-gradient(150deg, #252938, var(--card) 75%);
+  border-radius: 1rem;
+  padding: var(--fancy-pad);
+}
+
+.fancy-title {
+  display: flex;
+  gap: 0.9rem;
+  align-items: center;
+  min-width: 0;
+}
+
+.fancy-title h1 {
+  font-family: inherit;
+  font-size: clamp(1.75rem, 3vw, 2.45rem);
+  letter-spacing: -0.035em;
+}
+
+.fancy-title > span,
+.fancy-entry-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  border-radius: 0.75rem;
+  color: #141d13;
+  background: linear-gradient(155deg, #b6fa70, #6bb642);
+}
+
+.fancy-title > span {
+  width: 3.2rem;
+  aspect-ratio: 1;
+}
+
+.fancy-date {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.fancy-date .actions {
+  align-items: end;
+}
+
+.fancy-date .muted {
+  font-size: 0.85rem;
+}
+
+.fancy-diary-grid,
+.fancy-column {
+  display: grid;
+  align-items: start;
+  align-content: start;
+  gap: 0.9rem;
+  min-width: 0;
+}
+
+.fancy-diary-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.diary-fancy .fancy-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.15rem;
+  background:
+    radial-gradient(ellipse at bottom left, #233e2833, transparent 55%),
+    linear-gradient(125deg, #262a3b, #1a1d2b 62%, #252138);
+}
+
+.fancy-calories {
+  display: grid;
+  flex: none;
+  width: min(100%, 10.4rem);
+  aspect-ratio: 1;
+  margin-inline: auto;
+  padding: 0.58rem;
+  border-radius: 50%;
+  background: conic-gradient(
+    #88eb42 var(--calorie-progress),
+    #404657 var(--calorie-progress)
+  );
+}
+
+.fancy-calorie-content {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 0.22rem;
+  border-radius: inherit;
+  background: #1c222c;
+  text-align: center;
+}
+
+.fancy-calorie-content svg {
+  color: #a7e97c;
+}
+
+.fancy-calorie-content h2,
+.fancy-calorie-content small {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.fancy-calorie-content strong {
+  max-width: 90%;
+  font-size: 1.35rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.fancy-macros {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.fancy-macro-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(6rem, 100%), 1fr));
+  gap: 0.65rem;
+}
+
+.fancy-macro {
+  display: grid;
+  align-content: start;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.fancy-macro h3,
+.fancy-target-list dt,
+.fancy-entry-nutrition > div {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.fancy-macro h3 svg,
+.fancy-entry-nutrition svg {
+  flex: none;
+  color: var(--nutrient-color, #b6f285);
+}
+
+.fancy-macro h3 span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.diary-fancy [data-nutrient="protein"] {
+  --nutrient-color: #b6f285;
+}
+
+.diary-fancy [data-nutrient="carbs"] {
+  --nutrient-color: #ffd575;
+}
+
+.diary-fancy [data-nutrient="fat"] {
+  --nutrient-color: #dab0ff;
+}
+
+.diary-fancy progress {
+  height: 0.55rem;
+}
+
+.diary-fancy progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: var(--nutrient-color);
+}
+
+.diary-fancy progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: var(--nutrient-color);
+}
+
+.fancy-fat-details,
+.fancy-entry-nutrition {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.65rem;
+  font-size: 0.83rem;
+}
+
+.fancy-fat-details {
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.fancy-fat-details > div {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.45rem;
+}
+
+.fancy-fat-details dd {
+  color: var(--foreground);
+}
+
+.diary-fancy .fancy-targets {
+  background: linear-gradient(150deg, #312940, #221d34 80%);
+}
+
+.fancy-target-list > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.55rem;
+  padding-block: 0.42rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.9rem;
+}
+
+.fancy-target-list > div:last-child {
+  border-bottom: 0;
+}
+
+.fancy-target-list dd {
+  flex: none;
+}
+
+.fancy-target-list svg {
+  flex: none;
+  color: #dab0ff;
+}
+
+.fancy-water {
+  --nutrient-color: #65d9ff;
+}
+
+.fancy-water h2 svg {
+  color: var(--nutrient-color);
+}
+
+.fancy-water details[open] > summary {
+  margin-bottom: 0.65rem;
+}
+
+.fancy-tags .button {
+  border-radius: 999px;
+}
+
+.fancy-tags .button[aria-pressed="true"] {
+  border-color: var(--primary-glow);
+  background: #263d25;
+}
+
+.fancy-tags h2 svg,
+.fancy-targets h2 svg,
+.fancy-log h2 svg {
+  color: #a8ef68;
+}
+
+.fancy-logging > .form-panel {
+  width: 100%;
+}
+
+.fancy-log .small-record {
+  display: flex;
+  gap: 0.65rem;
+  padding: 0.65rem;
+  border: 1px solid var(--border);
+  border-inline-start: 0.24rem solid #a8ef68;
+  border-radius: 0.65rem;
+  background: #212530;
+}
+
+.fancy-entry-icon {
+  width: 2rem;
+  aspect-ratio: 1;
+  border-radius: 0.5rem;
+}
+
+.fancy-entry-details {
+  flex: 1 1 8rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fancy-entry-nutrition > div {
+  border: 1px solid
+    color-mix(in srgb, var(--nutrient-color, #a8ef68) 45%, transparent);
+  border-radius: 999px;
+  padding: 0.15rem 0.48rem;
+  background: color-mix(in srgb, var(--nutrient-color, #a8ef68) 11%, #1c202c);
+}
+
+.fancy-log .small-record > .actions {
+  margin-inline-start: auto;
+}
+
+@media (min-width: 66rem) {
+  .fancy-diary-grid {
+    grid-template-columns: minmax(0, 2.1fr) minmax(16rem, 1fr);
+  }
+}
+
+@media (max-width: 30rem) {
+  .fancy-macro h3 {
+    display: grid;
+  }
+
+  .fancy-log .fancy-entry-nutrition {
+    flex-basis: 100%;
+  }
+}
+
+@media (forced-colors: active) {
+  .fancy-calories {
+    border: 1px solid CanvasText;
+  }
+}

@@ -486,6 +486,15 @@ test.describe("Fancy diary dashboard", () => {
     await expect(
       nutrition.getByText("800 kcal", { exact: true }),
     ).toBeVisible();
+    expect(
+      await nutrition
+        .locator("h3")
+        .evaluateAll((headings) =>
+          headings.every(
+            (heading) => heading.scrollWidth <= heading.clientWidth,
+          ),
+        ),
+    ).toBe(true);
     await expect(
       nutrition.getByRole("progressbar", { name: "Protein" }),
     ).toHaveAttribute("value", "50");

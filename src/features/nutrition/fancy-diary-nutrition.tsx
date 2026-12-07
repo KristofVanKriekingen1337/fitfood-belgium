@@ -73,7 +73,11 @@ export function FancyDiaryNutrition({
               <div className="fancy-macro" key={key} data-nutrient={key}>
                 <h3>
                   <Icon size={20} aria-hidden="true" />
-                  {t("food." + key)}
+                  <span>
+                    {t(
+                      key === "carbs" ? "nutrition.macroCarbs" : "food." + key,
+                    )}
+                  </span>
                 </h3>
                 <p>
                   <strong>{formatNutrient(key, value, number)}</strong>

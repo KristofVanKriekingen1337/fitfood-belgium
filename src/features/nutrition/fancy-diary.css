@@ -159,6 +159,11 @@
   color: var(--nutrient-color, #b6f285);
 }
 
+.fancy-macro h3 span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .diary-fancy [data-nutrient="protein"] {
   --nutrient-color: #b6f285;
 }
@@ -307,6 +312,10 @@
 }
 
 @media (max-width: 30rem) {
+  .fancy-macro h3 {
+    display: grid;
+  }
+
   .fancy-log .fancy-entry-nutrition {
     flex-basis: 100%;
   }

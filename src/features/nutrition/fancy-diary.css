@@ -1,7 +1,12 @@
-.workspace-main:has(> .diary-fancy) {
+:root:has(.diary-fancy) {
   background:
     radial-gradient(ellipse at 98% 0%, #233724aa, transparent 26rem),
-    radial-gradient(ellipse at 88% 100%, #263c2888, transparent 22rem), #10131b;
+    radial-gradient(ellipse at 88% 100%, #263c2888, transparent 22rem),
+    radial-gradient(ellipse at 0% 100%, #263c2870, transparent 22rem), #10131b;
+}
+
+.shell:has(.diary-fancy) > .sidebar {
+  background: transparent;
 }
 
 .diary-fancy {

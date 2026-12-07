@@ -1236,6 +1236,8 @@ Users can customize the habit name to include their preferred quantity.
 
 ### Habit functionality
 
+Use the habit name as the only editable field when creating or editing a habit.
+
 Allow users to:
 
 - Create habits.
@@ -1253,21 +1255,6 @@ Connected trainers can assign and modify habits.
 Habits repeat every day.
 
 Do not require specific weekdays, start dates or end dates.
-
-### Habit categories
-
-Support optional categories:
-
-- Supplements.
-- Nutrition.
-- Hydration.
-- Recovery.
-- Lifestyle.
-- Custom.
-
-Users can create their own categories.
-
-Allow uncategorized habits.
 
 ### Habit deletion
 
@@ -2392,7 +2379,6 @@ At minimum, consider the following entities.
 ### Habits
 
 - habit_templates
-- habit_categories
 - user_habits
 - habit_completions
 

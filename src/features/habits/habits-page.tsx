@@ -32,7 +32,7 @@ import { HabitIcon } from "./habit-icon";
 import "./fancy-habits.css";
 
 type Change =
-  | { kind: "save"; id?: string; name: string; category: string }
+  | { kind: "save"; name: string; existing?: Habit }
   | { kind: "order"; id: string; forward: boolean }
   | { kind: "remove"; id: string }
   | { kind: "complete"; id: string; day: string; value: boolean };
@@ -40,7 +40,7 @@ type Change =
 function mutate(change: Change) {
   switch (change.kind) {
     case "save":
-      return saveHabit(change.name, change.category, change.id);
+      return saveHabit(change.name, change.existing);
     case "order":
       return moveHabit(change.id, change.forward);
     case "remove":
@@ -177,9 +177,8 @@ export function HabitsPage({
         setInvalid(false);
         change.mutate({
           kind: "save",
-          id: selected?.id,
+          existing: selected,
           name,
-          category: String(data.get("category") ?? ""),
         });
       }}
     >
@@ -194,15 +193,10 @@ export function HabitsPage({
         name="name"
         defaultValue={selected?.name}
         maxLength={100}
+        error={invalid ? t("habits.invalidName") : undefined}
+        onChange={() => setInvalid(false)}
         required
       />
-      <Field
-        label={t("nutrition.category")}
-        name="category"
-        defaultValue={selected?.category ?? ""}
-        maxLength={60}
-      />
-      {invalid && <Notice tone="error">{t("nutrition.invalid")}</Notice>}
       <div className="actions">
         <Button type="submit" disabled={change.isPending}>
           {t("common.save")}
@@ -319,18 +313,9 @@ export function HabitsPage({
           >
             {fancy ? (
               <>
-                <HabitIcon
-                  category={
-                    habit.category || templateCategories.get(habit.name)
-                  }
-                />
+                <HabitIcon category={templateCategories.get(habit.name)} />
                 <label className="check-label fancy-habit-task">
-                  <span>
-                    <strong>{habit.name}</strong>
-                    {habit.category && (
-                      <small className="muted">{habit.category}</small>
-                    )}
-                  </span>
+                  <strong>{habit.name}</strong>
                   {checkbox}
                 </label>
                 <span className="fancy-habit-streak" data-active={current > 0}>
@@ -364,7 +349,6 @@ export function HabitsPage({
                     {checkbox}
                     <strong>{habit.name}</strong>
                   </label>
-                  {habit.category && <p className="muted">{habit.category}</p>}
                   <p className="muted">
                     {t("habits.current", { count: current })} ·{" "}
                     {t("habits.longest", { count: longest })}
@@ -390,7 +374,7 @@ export function HabitsPage({
           (fancy && !query.data) ||
           query.data?.habits.some((habit) => habit.name === name)
         }
-        onClick={() => change.mutate({ kind: "save", name, category: "" })}
+        onClick={() => change.mutate({ kind: "save", name })}
       >
         <Plus size={16} aria-hidden="true" />
         {fancy ? t("common.add") : name}

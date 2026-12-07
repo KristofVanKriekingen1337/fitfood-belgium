@@ -642,9 +642,9 @@ async function exerciseDailyHabits(page: Page, theme: "basic" | "fancy") {
     category: null,
     created_at: "2026-02-01T10:00:00Z",
   });
-  let habits = [
+  let habits: Habit[] = [
     { ...makeHabit(water, "Drink 2 L of water", 0), category: "hydration" },
-    makeHabit(walk, "Walk completed", 1),
+    { ...makeHabit(walk, "Walk completed", 1), category: "Legacy category" },
   ];
   const checked = new Map<string, Set<string>>([[today, new Set([water])]]);
   await page.clock.setFixedTime(new Date(today + "T12:00:00Z"));
@@ -708,6 +708,7 @@ async function exerciseDailyHabits(page: Page, theme: "basic" | "fancy") {
           const { p_id, p_name, p_category } = request.postDataJSON();
           if (p_id) {
             expect(p_id).toBe(walk);
+            expect(p_category).toBe("Legacy category");
             habits = habits.map((habit) =>
               habit.id === p_id
                 ? { ...habit, name: p_name, category: p_category }
@@ -715,9 +716,12 @@ async function exerciseDailyHabits(page: Page, theme: "basic" | "fancy") {
             );
             data = p_id;
           } else {
-            expect(p_name).toBe("Stretching completed");
+            expect(["Stretching completed", "Read a book"]).toContain(p_name);
+            expect(p_category).toBe("");
             const habit = makeHabit(
-              "45000000-0000-4000-8000-000000000232",
+              p_name === "Stretching completed"
+                ? "45000000-0000-4000-8000-000000000232"
+                : "45000000-0000-4000-8000-000000000233",
               p_name,
               habits.length,
             );
@@ -751,6 +755,9 @@ async function exerciseDailyHabits(page: Page, theme: "basic" | "fancy") {
     exact: true,
   });
   await expect(waterCheck).toBeChecked();
+  await expect(page.getByText("Legacy category", { exact: true })).toHaveCount(
+    0,
+  );
   if (fancy) {
     await expect(progress).toHaveAttribute("value", "1");
     await expect(progress).toHaveAttribute("max", "2");
@@ -834,7 +841,11 @@ async function exerciseDailyHabits(page: Page, theme: "basic" | "fancy") {
     await expect(
       page.getByRole("heading", { name: "Edit habit" }),
     ).toBeFocused();
-  await page.getByLabel("Habit name").fill("Take a walk");
+  const editForm = page.locator("form").filter({
+    has: page.getByRole("heading", { name: "Edit habit", exact: true }),
+  });
+  await expect(editForm.getByRole("textbox")).toHaveCount(1);
+  await editForm.getByLabel("Habit name").fill("Take a walk");
   await page.getByRole("button", { name: "Save changes", exact: true }).click();
   const edited = page.getByRole("article").filter({ hasText: "Take a walk" });
   await expect(edited).toBeVisible();
@@ -844,6 +855,25 @@ async function exerciseDailyHabits(page: Page, theme: "basic" | "fancy") {
   ).toBeVisible();
   await edited.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(edited).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Add habit", exact: true }).click();
+  const addForm = page.locator("form").filter({
+    has: page.getByRole("heading", { name: "Add habit", exact: true }),
+  });
+  const name = addForm.getByLabel("Habit name");
+  const save = addForm.getByRole("button", {
+    name: "Save changes",
+    exact: true,
+  });
+  await expect(addForm.getByRole("textbox")).toHaveCount(1);
+  await name.fill("   ");
+  await save.click();
+  await expect(addForm.getByText("Enter a habit name.")).toBeVisible();
+  await name.fill("  Read a book  ");
+  await save.click();
+  await expect(
+    page.getByRole("checkbox", { name: "Mark Read a book complete" }),
+  ).toBeVisible();
 }
 
 test.describe("exercise catalog permissions", () => {

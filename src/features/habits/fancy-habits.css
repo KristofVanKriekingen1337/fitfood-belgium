@@ -1,0 +1,237 @@
+.fancy-habit-date.actions {
+  align-items: end;
+}
+
+.habits-fancy .fancy-habit-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: clamp(0.35rem, 1.1vw, 0.9rem);
+  border-inline-start: 0.25rem solid #657845;
+}
+
+.habits-fancy .fancy-habit-row[data-completed="true"] {
+  border-inline-start-color: #9af458;
+}
+
+.fancy-habit-task {
+  min-width: 0;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+
+.fancy-habit-task small {
+  display: block;
+}
+
+.fancy-habit-task input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.fancy-habit-icon {
+  --habit-icon: #a7ef70;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: clamp(2.15rem, 4vw, 3rem);
+  aspect-ratio: 1;
+  border-radius: 0.75rem;
+  color: var(--habit-icon);
+  background: color-mix(in srgb, var(--habit-icon) 11%, #1b222a);
+}
+
+.fancy-habit-icon[data-category="supplements"],
+.fancy-habit-icon[data-category="recovery"] {
+  --habit-icon: #dab0ff;
+}
+
+.fancy-habit-icon[data-category="hydration"] {
+  --habit-icon: #79ddff;
+}
+
+.fancy-habit-streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.24rem;
+  padding: 0.22rem 0.5rem;
+  border: 1px solid var(--field-border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.fancy-habit-streak[data-active="true"] {
+  border-color: #637744;
+  color: #d3f483;
+  background: #283522;
+}
+
+.fancy-habit-options > summary {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  min-height: 2.75rem;
+  list-style: none;
+  border-radius: 0.6rem;
+}
+
+.fancy-habit-options > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fancy-habit-options > summary:hover,
+.fancy-habit-options[open] > summary {
+  background: var(--secondary);
+  color: var(--foreground);
+}
+
+.fancy-habit-controls {
+  position: absolute;
+  z-index: 1;
+  inset-inline-end: var(--fancy-pad);
+  inset-block-start: calc(100% + 0.35rem);
+  width: min(21rem, calc(100% - 2 * var(--fancy-pad)));
+  padding: 0.8rem;
+  border: 1px solid var(--field-border);
+  border-radius: 0.75rem;
+  background: var(--card);
+  box-shadow: 0 0.65rem 1.4rem #080b14aa;
+}
+
+.fancy-habits-progress h2 svg {
+  color: var(--accent-light);
+}
+
+.fancy-habits-progress-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.fancy-habits-ring {
+  display: grid;
+  flex: none;
+  width: 7rem;
+  aspect-ratio: 1;
+  padding: 0.58rem;
+  border-radius: 50%;
+  background: conic-gradient(
+    #88eb42 var(--habits-progress),
+    #404657 var(--habits-progress)
+  );
+}
+
+.fancy-habits-ring-content {
+  display: grid;
+  place-content: center;
+  padding: 0.3rem;
+  border-radius: inherit;
+  background: #1c222c;
+  text-align: center;
+  font-size: 0.78rem;
+  line-height: 1.15;
+}
+
+.fancy-habits-ring-content strong {
+  font-size: 1.3rem;
+}
+
+.fancy-habits-percentage {
+  display: grid;
+  flex: 1 1 5.5rem;
+  gap: 0.35rem;
+  padding-inline-start: 0.85rem;
+  border-inline-start: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.fancy-habits-percentage strong {
+  color: var(--foreground);
+  font-size: 1.7rem;
+  line-height: 1.1;
+}
+
+.fancy-habits-percentage progress {
+  height: 0.62rem;
+}
+
+.fancy-habits-streaks h2 svg,
+.habits-fancy h2 > .lucide-lightbulb {
+  color: #fbd477;
+}
+
+.fancy-habits-streaks dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.fancy-habits-streaks dl > div {
+  display: grid;
+  gap: 0.24rem;
+  align-content: center;
+  padding: 0.55rem 0.35rem;
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  background: #2a3241;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.fancy-habits-streaks dl > div:first-child {
+  background: #24372c;
+}
+
+.fancy-habits-streaks dl > div:nth-child(2) {
+  background: #2e2842;
+}
+
+.fancy-habits-streaks dt {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.fancy-habits-streaks dd {
+  font-weight: 720;
+}
+
+.fancy-habit-suggestion {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.55rem;
+  padding-block: 0.32rem;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.fancy-habit-suggestion .button {
+  padding-inline: 0.55rem;
+}
+
+.fancy-more-habits > summary {
+  padding: 0.65rem;
+  border: 1px solid var(--field-border);
+  border-radius: 0.6rem;
+}
+
+.fancy-more-habits[open] > summary {
+  margin-bottom: 0.55rem;
+}
+
+@media (max-width: 30rem) {
+  .fancy-habit-streak svg {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .fancy-habits-ring {
+    border: 1px solid CanvasText;
+  }
+}

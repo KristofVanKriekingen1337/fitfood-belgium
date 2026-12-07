@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test";
 import type { Relationship } from "../src/features/coaching/api";
 import type { GoalSummary } from "../src/features/engagement/api";
 import type { FoodInput } from "../src/features/food/model";
+import type { Habit } from "../src/features/habits/api";
 import type { DiaryDraft } from "../src/features/nutrition/model";
 import type { BodyMeasurement } from "../src/features/reporting/api";
 import type { Exercise } from "../src/features/training/model";
@@ -367,7 +368,7 @@ test("signs in, navigates the member dashboard and loads a dated diary link", as
   expect(result.violations).toEqual([]);
 });
 
-test("saves either diary theme in Profile and keeps the selected layout on reload", async ({
+test("saves the shared theme for Food Diary and Daily Habits", async ({
   page,
 }) => {
   let failSave = true;
@@ -382,9 +383,9 @@ test("saves either diary theme in Profile and keeps the selected layout on reloa
     });
   });
   await page.goto("./#/profile");
-  const form = page.getByRole("form", { name: "Food diary appearance" });
-  const theme = form.getByLabel("Food diary theme");
-  const save = form.getByRole("button", { name: "Save diary theme" });
+  const form = page.getByRole("form", { name: "Appearance" });
+  const theme = form.getByLabel("Theme", { exact: true });
+  const save = form.getByRole("button", { name: "Save theme" });
   await expect(theme).toHaveValue("basic");
   await expect(save).toBeDisabled();
   await theme.selectOption("fancy");
@@ -393,23 +394,34 @@ test("saves either diary theme in Profile and keeps the selected layout on reloa
   await expect(theme).toHaveValue("fancy");
   await save.focus();
   await page.keyboard.press("Enter");
-  await expect(form.getByRole("status")).toHaveText("Food diary theme saved.");
+  await expect(form.getByRole("status")).toHaveText("Theme saved.");
 
   await page.goto("./#/diary?date=2026-02-13");
   await expect(page.getByRole("heading", { name: "Macros" })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("heading", { name: "Macros" })).toBeVisible();
   await expect(page.getByLabel("Diary date")).toHaveValue("2026-02-13");
+  await page.goto("./#/habits");
+  await expect(
+    page.getByRole("heading", { name: "Today’s progress" }),
+  ).toBeVisible();
   await page.goto("./#/profile");
   await expect(theme).toHaveValue("fancy");
   await theme.selectOption("basic");
   await save.click();
-  await expect(form.getByRole("status")).toHaveText("Food diary theme saved.");
+  await expect(form.getByRole("status")).toHaveText("Theme saved.");
   await page.goto("./#/diary?date=2026-02-13");
   await expect(
     page.getByRole("heading", { name: "Daily nutrition" }),
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: "Macros" })).toHaveCount(0);
+  await page.goto("./#/habits");
+  await expect(
+    page.getByRole("heading", { name: "Daily habits" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Today’s progress" }),
+  ).toHaveCount(0);
 });
 
 test.describe("Fancy diary dashboard", () => {
@@ -591,7 +603,7 @@ test.describe("Dutch diary preferences", () => {
     page,
   }) => {
     await page.goto("./#/profile");
-    const theme = page.getByLabel("Thema voor voedingsdagboek");
+    const theme = page.getByLabel("Thema", { exact: true });
     await expect(theme).toHaveValue("basic");
     await expect(theme.getByRole("option", { name: "Basisthema" })).toHaveCount(
       1,
@@ -605,6 +617,234 @@ test.describe("Dutch diary preferences", () => {
     ).toBeVisible();
   });
 });
+
+for (const theme of ["basic", "fancy"] as const) {
+  test.describe(`${theme} Daily Habits`, () => {
+    test.use({ diaryTheme: theme });
+    test("checks, adds, edits and removes habits while keeping completion dates separate", async ({
+      page,
+    }) => {
+      await exerciseDailyHabits(page, theme);
+    });
+  });
+}
+
+async function exerciseDailyHabits(page: Page, theme: "basic" | "fancy") {
+  const today = "2026-03-05";
+  const yesterday = "2026-03-04";
+  const water = "45000000-0000-4000-8000-000000000230";
+  const walk = "45000000-0000-4000-8000-000000000231";
+  const makeHabit = (id: string, name: string, position: number): Habit => ({
+    id,
+    name,
+    position,
+    owner_id: member,
+    category: null,
+    created_at: "2026-02-01T10:00:00Z",
+  });
+  let habits = [
+    { ...makeHabit(water, "Drink 2 L of water", 0), category: "hydration" },
+    makeHabit(walk, "Walk completed", 1),
+  ];
+  const checked = new Map<string, Set<string>>([[today, new Set([water])]]);
+  await page.clock.setFixedTime(new Date(today + "T12:00:00Z"));
+  await page.route(
+    /127\.0\.0\.1:54321\/rest\/v1\/(?:habits|habit_completions|habit_templates|rpc\/habit_streaks|rpc\/save_habit|rpc\/move_habit)(?:\?|$)/,
+    async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      const headers = { "access-control-allow-origin": "*" };
+      if (request.method() === "OPTIONS") return route.fallback();
+      let data: unknown;
+      switch (url.pathname.split("/").at(-1)) {
+        case "habits":
+          if (request.method() === "DELETE") {
+            expect(url.searchParams.get("id")).toBe(`eq.${walk}`);
+            habits = habits.filter((item) => item.id !== walk);
+            for (const dates of checked.values()) dates.delete(walk);
+            return route.fulfill({ headers, status: 204 });
+          }
+          data = habits;
+          break;
+        case "habit_completions": {
+          const date = url.searchParams.get("completed_on")?.slice(3) ?? "";
+          if (request.method() === "POST") {
+            expect(request.postDataJSON()).toEqual({
+              habit_id: walk,
+              completed_on: today,
+            });
+            checked.get(today)?.add(walk);
+            return route.fulfill({ headers, status: 201 });
+          }
+          if (request.method() === "DELETE") {
+            expect(date).toBe(today);
+            expect(url.searchParams.get("habit_id")).toBe(`eq.${walk}`);
+            checked.get(today)?.delete(walk);
+            return route.fulfill({ headers, status: 204 });
+          }
+          data = [...(checked.get(date) ?? [])].map((id) => ({ habit_id: id }));
+          break;
+        }
+        case "habit_templates":
+          data = [
+            {
+              id: "stretch",
+              name_en: "Stretching completed",
+              name_nl: "Stretching afgerond",
+              category: "recovery",
+            },
+          ];
+          break;
+        case "habit_streaks":
+          expect(request.postDataJSON()).toEqual({ p_day: today });
+          data = habits.map(({ id }) => ({
+            habit_id: id,
+            current_streak:
+              id === water ? 3 : Number(checked.get(today)?.has(id)),
+            longest_streak: id === water ? 12 : 1,
+          }));
+          break;
+        case "save_habit": {
+          const { p_id, p_name, p_category } = request.postDataJSON();
+          if (p_id) {
+            expect(p_id).toBe(walk);
+            habits = habits.map((habit) =>
+              habit.id === p_id
+                ? { ...habit, name: p_name, category: p_category }
+                : habit,
+            );
+            data = p_id;
+          } else {
+            expect(p_name).toBe("Stretching completed");
+            const habit = makeHabit(
+              "45000000-0000-4000-8000-000000000232",
+              p_name,
+              habits.length,
+            );
+            habits.push(habit);
+            data = habit.id;
+          }
+          break;
+        }
+        case "move_habit":
+          expect(request.postDataJSON()).toEqual({
+            p_id: walk,
+            p_forward: false,
+          });
+          habits = [...habits.slice(0, 2).reverse(), ...habits.slice(2)];
+          data = null;
+          break;
+      }
+      return route.fulfill({ headers, json: data });
+    },
+  );
+  await page.goto("./#/habits");
+  const fancy = theme === "fancy";
+  const progress = page.getByRole("progressbar", { name: "Habit completion" });
+  const walkCheck = page.getByRole("checkbox", {
+    name: "Mark Walk completed complete",
+  });
+  const waterCheck = page.getByRole("checkbox", {
+    name: "Mark Drink 2 L of water complete",
+  });
+  const date = page.getByLabel(fancy ? "Habit date" : "Diary date", {
+    exact: true,
+  });
+  await expect(waterCheck).toBeChecked();
+  if (fancy) {
+    await expect(progress).toHaveAttribute("value", "1");
+    await expect(progress).toHaveAttribute("max", "2");
+    await expect(page.getByText("50%", { exact: true })).toBeVisible();
+    await expect(page.getByText("12 days", { exact: true })).toBeVisible();
+    await expect(page.locator("html")).toHaveCSS(
+      "background-image",
+      /radial-gradient/,
+    );
+    expect(
+      await page
+        .locator("body")
+        .evaluate((body) => body.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+    const audit = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+      .analyze();
+    expect(audit.violations).toEqual([]);
+    const add = page.getByRole("button", { name: "Add habit", exact: true });
+    await add.focus();
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByRole("heading", { name: "Add habit" }),
+    ).toBeFocused();
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(add).toBeFocused();
+  } else {
+    await expect(progress).toHaveCount(0);
+    await expect(page.locator("html")).toHaveCSS("background-image", "none");
+  }
+  await walkCheck.focus();
+  await page.keyboard.press("Space");
+  await expect(walkCheck).toBeChecked();
+  if (fancy) {
+    await expect(progress).toHaveAttribute("value", "2");
+    await page.getByRole("button", { name: "Previous", exact: true }).click();
+  } else {
+    await date.fill(yesterday);
+  }
+  await expect(date).toHaveValue(yesterday);
+  await expect(walkCheck).not.toBeChecked();
+  await expect(waterCheck).not.toBeChecked();
+  if (fancy) {
+    await expect(
+      page.getByRole("heading", { name: "Progress for this date" }),
+    ).toBeVisible();
+    await expect(progress).toHaveAttribute("value", "0");
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+    await expect(
+      page.getByRole("button", { name: "Next", exact: true }),
+    ).toBeDisabled();
+  } else {
+    await page.getByRole("button", { name: "Today", exact: true }).click();
+  }
+  await expect(walkCheck).toBeChecked();
+  await walkCheck.click();
+  await expect(walkCheck).not.toBeChecked();
+
+  const suggestion = page.getByRole("button", {
+    name: fancy ? "Add Stretching completed" : "Stretching completed",
+    exact: true,
+  });
+  await suggestion.click();
+  await expect(
+    page.getByRole("checkbox", { name: "Mark Stretching completed complete" }),
+  ).toBeVisible();
+  await expect(suggestion).toBeDisabled();
+  if (fancy) await expect(progress).toHaveAttribute("max", "3");
+
+  const row = page.getByRole("article").filter({ has: walkCheck });
+  if (fancy) {
+    await row.locator("summary").focus();
+    await page.keyboard.press("Enter");
+  }
+  await row.getByRole("button", { name: "Move Walk completed up" }).click();
+  await expect(page.getByRole("article").first()).toContainText(
+    "Walk completed",
+  );
+  await row.getByRole("button", { name: "Edit", exact: true }).click();
+  if (fancy)
+    await expect(
+      page.getByRole("heading", { name: "Edit habit" }),
+    ).toBeFocused();
+  await page.getByLabel("Habit name").fill("Take a walk");
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  const edited = page.getByRole("article").filter({ hasText: "Take a walk" });
+  await expect(edited).toBeVisible();
+  await edited.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(
+    edited.getByText("Delete this habit and its completion history?"),
+  ).toBeVisible();
+  await edited.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(edited).toHaveCount(0);
+}
 
 test.describe("exercise catalog permissions", () => {
   test.beforeEach(async ({ page }) => {

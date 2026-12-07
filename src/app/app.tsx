@@ -17,8 +17,8 @@ import {
   restoreSession,
 } from "@/features/auth/session";
 import { Dashboard } from "@/features/dashboard/dashboard";
-import { diaryTheme } from "@/features/nutrition/diary-theme";
-import type { DiaryTheme } from "@/features/nutrition/diary-theme";
+import { appearanceTheme } from "@/shared/appearance-theme";
+import type { AppearanceTheme } from "@/shared/appearance-theme";
 import { supabase } from "@/shared/backend";
 import { setLanguage } from "@/shared/i18n";
 import { Button, Notice, Spinner } from "@/shared/ui";
@@ -141,7 +141,7 @@ function SignedIn({
   onLogout,
 }: {
   id: string;
-  theme: DiaryTheme;
+  theme: AppearanceTheme;
   onLogout: () => void;
 }) {
   const { t } = useTranslation();
@@ -244,7 +244,7 @@ function SignedIn({
           <Route path="meals" element={<MealsPage id={id} />} />
           <Route
             path="habits"
-            element={<HabitsPage profile={profile.data} />}
+            element={<HabitsPage profile={profile.data} theme={theme} />}
           />
           <Route
             path="exercises"
@@ -392,7 +392,7 @@ function SessionRoutes() {
         <SignedIn
           key={session.user.id}
           id={session.user.id}
-          theme={diaryTheme
+          theme={appearanceTheme
             .catch("basic")
             .parse(session.user.user_metadata?.diary_theme)}
           onLogout={() => void logout()}

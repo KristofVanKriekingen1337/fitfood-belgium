@@ -675,7 +675,7 @@ User profiles contain:
 - Notification preferences.
 - Dashboard preferences.
 - Visibility preferences for optional navigation links.
-- Food diary appearance preference.
+- Shared appearance preference for Food Diary and Daily Habits.
 - Gamification preferences.
 
 Members can show or hide Food diary, Food database, Meals, Daily habits, Training programs, Workout history, Exercises, Progress, Goals, Achievements, and Coaching in the navigation menu. Preferences apply across devices and do not change access to those features or remove saved data.
@@ -1202,6 +1202,8 @@ Store water entries individually with timestamps.
 Users can create their own personal daily checklist.
 
 The checklist is automatically available for each day.
+
+The Profile theme controls both Daily Habits and Food Diary. Basic Theme uses the standard checklist. Fancy Theme adds a completion summary for the selected date, streak cards and a suggested habits panel alongside the checklist.
 
 Provide default habit suggestions, including:
 

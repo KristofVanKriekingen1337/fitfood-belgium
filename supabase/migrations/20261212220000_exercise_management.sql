@@ -1,3 +1,6 @@
+-- Keep the lock, snapshot and permission change atomic even with statement-at-a-time runners.
+do $migration$
+begin
 -- Retire only the remaining original seed definitions. Seven mapped IDs are
 -- reused by Free Exercise DB on first import. Never retire an assigned program's exercise.
 lock table public.exercises in exclusive mode;
@@ -94,3 +97,4 @@ begin
 end $$;
 revoke all on function public.save_exercise(uuid,jsonb) from public,anon,authenticated;
 grant execute on function public.save_exercise(uuid,jsonb) to authenticated;
+end $migration$;

@@ -118,11 +118,12 @@ export default {
   },
   account: {
     title: "Profile",
+    profileSections: "Profile sections",
     subtitle: "Manage your identity and display preferences.",
     appearance: "Appearance",
     appearanceTheme: "Theme",
     appearanceThemeHelp:
-      "Choose how Food Diary, Daily Habits and Training look across devices.",
+      "Choose how Profile, Food Diary, Daily Habits and Training look across devices.",
     appearanceThemeBasic: "Basic Theme",
     appearanceThemeFancy: "Fancy Theme",
     saveAppearanceTheme: "Save theme",

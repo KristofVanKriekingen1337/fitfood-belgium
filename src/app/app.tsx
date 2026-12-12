@@ -119,12 +119,6 @@ const AchievementsPage = lazy(() =>
     default: module.AchievementsPage,
   })),
 );
-const PrivacyPage = lazy(() =>
-  import("@/features/account/privacy-page").then((module) => ({
-    default: module.PrivacyPage,
-  })),
-);
-
 function LegacyTraineeRoute() {
   const { pathname, search } = useLocation();
   return (
@@ -305,7 +299,10 @@ function SignedIn({
           />
           <Route path="goals" element={<GoalsPage id={id} />} />
           <Route path="achievements" element={<AchievementsPage id={id} />} />
-          <Route path="privacy" element={<PrivacyPage id={id} />} />
+          <Route
+            path="privacy"
+            element={<Navigate to="/profile?tab=privacy" replace />}
+          />
           <Route path="trainer-application" element={<TrainerPage id={id} />} />
           {account.data.admin && (
             <Route path="administration" element={<AdminPage actor={id} />} />

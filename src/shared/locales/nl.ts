@@ -122,9 +122,10 @@ const nl: typeof en = {
     title: "Profiel",
     subtitle: "Beheer je identiteit en weergavevoorkeuren.",
     appearance: "Weergave",
+    profileSections: "Profielonderdelen",
     appearanceTheme: "Thema",
     appearanceThemeHelp:
-      "Kies hoe je voedingsdagboek, dagelijkse gewoontes en trainingen eruitzien op al je apparaten.",
+      "Kies hoe je profiel, voedingsdagboek, dagelijkse gewoontes en trainingen eruitzien op al je apparaten.",
     appearanceThemeBasic: "Basisthema",
     appearanceThemeFancy: "Uitgebreid thema",
     saveAppearanceTheme: "Thema opslaan",

@@ -1,0 +1,71 @@
+.profile-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.profile-tabs [aria-selected="true"] {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.fancy-profile .profile-tabs {
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 0.9rem;
+  background: var(--card);
+}
+
+.fancy-profile .profile-tabs .button {
+  border-color: transparent;
+  background: transparent;
+}
+
+.fancy-profile .profile-tabs .button:hover {
+  background: var(--secondary);
+}
+
+.fancy-profile .profile-tabs [aria-selected="true"] {
+  border-color: #83d745;
+  background: #25352a;
+  color: #b6f285;
+}
+
+.fancy-profile [role="tabpanel"] > .form-panel {
+  width: min(100%, 51rem);
+}
+
+.fancy-profile .profile-appearance {
+  align-items: start;
+  gap: 0.9rem;
+}
+
+.fancy-profile .profile-appearance > .form-panel {
+  width: 100%;
+}
+
+@media (max-width: 35rem) {
+  .profile-tabs,
+  .fancy-profile .profile-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .profile-tabs .button {
+    flex-direction: column;
+    gap: 0.3rem;
+    padding: 0.55rem 0.25rem;
+    font-size: 0.8rem;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (min-width: 66rem) {
+  .fancy-profile .profile-appearance {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  }
+}

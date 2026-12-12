@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -147,6 +148,84 @@ try {
     .update({ display_name: "Denied" })
     .eq("user_id", profile.user_id);
   assert.equal(denied.error?.code, "42501");
+
+  // Use a solid-color JPEG to exercise real Storage without publishing source photos.
+  const session = await response(first.auth.getSession());
+  const upload = (body) =>
+    fetch(new URL("/functions/v1/exercise-image", api), {
+      method: "POST",
+      headers: {
+        origin: new URL(redirect).origin,
+        apikey: settings.ANON_KEY,
+        authorization: "Bearer " + session.session.access_token,
+        "content-type": "image/jpeg",
+      },
+      body,
+    });
+  assert.equal((await upload(new Uint8Array([0, 1, 2]))).status, 400);
+  const jpeg = await sharp({
+    create: { width: 8, height: 8, channels: 3, background: "#151515" },
+  })
+    .jpeg()
+    .toBuffer();
+  const uploaded = await upload(jpeg);
+  assert.equal(uploaded.status, 200);
+  const { path } = await uploaded.json();
+  assert(path.startsWith("user/" + profile.user_id + "/"));
+  const bucket = "exercise-images";
+  try {
+    const record = {
+      name_en: "Storage test",
+      category: "strength",
+      images: [path],
+      fields: ["reps"],
+      rest_seconds: 90,
+      instructions: ["First", "Next"],
+    };
+    const exercise_id = await response(
+      first.rpc("save_exercise", { p_id: null, p_data: record }),
+    );
+    await response(first.from("exercise_favorites").insert({ exercise_id }));
+    const favorite = await response(
+      first
+        .from("exercises")
+        .select("images,exercise_favorites!inner(exercise_id)")
+        .eq("id", exercise_id)
+        .single(),
+    );
+    assert.deepEqual(favorite, {
+      images: [path],
+      exercise_favorites: [{ exercise_id }],
+    });
+    const link = await response(
+      first.storage.from(bucket).createSignedUrl(path, 60),
+    );
+    const image = await fetch(link.signedUrl);
+    assert.equal(image.status, 200);
+    assert.equal(
+      (await sharp(Buffer.from(await image.arrayBuffer())).metadata()).format,
+      "jpeg",
+    );
+    assert(
+      (await stranger.storage.from(bucket).createSignedUrl(path, 60)).error,
+    );
+    assert(
+      (await stranger.rpc("save_exercise", { p_id: null, p_data: record }))
+        .error,
+    );
+    assert((await stranger.rpc("import_exercise_batch", { batch: [] })).error);
+    assert(
+      (
+        await first.storage
+          .from(bucket)
+          .upload("user/" + profile.user_id + "/bypass.jpg", jpeg, {
+            contentType: "image/jpeg",
+          })
+      ).error,
+    );
+  } finally {
+    await response(management.storage.from(bucket).remove([path]));
+  }
 
   const tag = { logged_on: "2020-02-13", tag: "sick" };
   for (let attempt = 0; attempt < 2; attempt++) {

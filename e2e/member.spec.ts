@@ -7,7 +7,13 @@ import type { FoodInput } from "../src/features/food/model";
 import type { Habit } from "../src/features/habits/api";
 import type { DiaryDraft } from "../src/features/nutrition/model";
 import type { BodyMeasurement } from "../src/features/reporting/api";
-import type { Exercise } from "../src/features/training/model";
+import type {
+  Exercise,
+  Program,
+  Template,
+  Workout,
+  WorkoutDraft,
+} from "../src/features/training/model";
 
 const member = "45000000-0000-4000-8000-000000000001";
 const test = base.extend<{
@@ -2063,4 +2069,264 @@ async function exerciseDatedDiary(page: Page, theme: "basic" | "fancy") {
   await sick.click();
   await expect(sick).toHaveAttribute("aria-pressed", "false");
   await expect(workEvent).toHaveAttribute("aria-pressed", "true");
+}
+
+for (const theme of ["basic", "fancy"] as const) {
+  test.describe(`${theme} training`, () => {
+    test.use({ diaryTheme: theme });
+    test("builds a program and logs a workout", async ({ page, isMobile }) => {
+      if (theme === "fancy" && !isMobile)
+        await page.setViewportSize({ width: 1536, height: 960 });
+      await exerciseTraining(page, theme);
+    });
+  });
+}
+
+async function exerciseTraining(page: Page, theme: "basic" | "fancy") {
+  const fancy = theme === "fancy";
+  const programId = "45000000-0000-4000-8000-000000000240";
+  const workoutId = "45000000-0000-4000-8000-000000000241";
+  const timestamp = "2026-03-05T12:00:00Z";
+  const exercises: Exercise[] = ["Assisted pull-up", "Cable row"].map(
+    (name_en, index) => ({
+      id: `45000000-0000-4000-8000-00000000025${index}`,
+      owner_id: null,
+      name_en,
+      name_nl: null,
+      category: "strength",
+      muscle_groups: ["Back"],
+      equipment: [],
+      instructions: null,
+      fields: ["reps"],
+      rest_seconds: 90,
+      archived_at: null,
+      created_at: timestamp,
+    }),
+  );
+  let program: Program | undefined;
+  let workout: Workout | undefined;
+  await page.route(
+    /127\.0\.0\.1:54321\/rest\/v1\/(?:exercises|training_programs|workouts|rpc\/(?:save_program|start_workout|save_workout))(?:\?|$)/,
+    async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      const headers = { "access-control-allow-origin": "*" };
+      if (request.method() === "OPTIONS") return route.fallback();
+      if (request.method() === "HEAD") {
+        const activeProgram =
+          url.pathname.endsWith("/training_programs") &&
+          program &&
+          url.searchParams.get("archived_at") === "is.null";
+        return route.fulfill({
+          status: 200,
+          headers: {
+            ...headers,
+            "content-range": activeProgram ? "0-0/1" : "*/0",
+          },
+        });
+      }
+
+      switch (url.pathname.split("/").at(-1)) {
+        case "exercises":
+          return route.fulfill({ headers, json: exercises });
+        case "training_programs":
+          return route.fulfill({ headers, json: program ? [program] : [] });
+        case "workouts":
+          return route.fulfill({
+            headers,
+            json: url.searchParams.has("id")
+              ? workout
+              : workout &&
+                  (url.searchParams.get("status") !== "eq.completed" ||
+                    workout.status === "completed")
+                ? [workout]
+                : [],
+          });
+        case "save_program": {
+          const values = request.postDataJSON() as {
+            p_name: string;
+            p_description: string;
+            p_templates: Template[];
+          };
+          expect(values.p_name).toBe("Pull session");
+          expect(values.p_templates[0]?.exercises).toHaveLength(2);
+          expect(values.p_templates[0]?.exercises[0]?.sets).toEqual([
+            { reps: 8 },
+          ]);
+          program = {
+            id: programId,
+            owner_id: member,
+            name: values.p_name,
+            description: values.p_description,
+            templates: values.p_templates,
+            archived_at: null,
+            created_at: timestamp,
+            updated_at: timestamp,
+          };
+          return route.fulfill({ headers, json: programId });
+        }
+        case "start_workout": {
+          const template = program?.templates[0];
+          expect(request.postDataJSON()).toMatchObject({
+            p_program: programId,
+            p_template: template?.id,
+          });
+          const prescription = (template?.exercises ?? []).map(
+            (plan, index) => ({
+              ...plan,
+              name_en: exercises[index]?.name_en ?? "",
+              name_nl: null,
+              fields: exercises[index]?.fields ?? [],
+            }),
+          );
+          workout = {
+            id: workoutId,
+            owner_id: member,
+            program_id: programId,
+            title: "Pull session",
+            workout_day: "2026-03-05",
+            started_at: timestamp,
+            finished_at: null,
+            status: "active",
+            notes: null,
+            prescription,
+            actual: prescription.map((plan) => ({
+              ...plan,
+              sets: plan.sets.map(() => ({ status: "pending", actual: {} })),
+            })),
+            revision: 1,
+            updated_at: timestamp,
+          };
+          return route.fulfill({ headers, json: workoutId });
+        }
+        case "save_workout": {
+          const values = request.postDataJSON() as {
+            p_actual: WorkoutDraft["actual"];
+            p_finish: boolean;
+            p_revision: number;
+          };
+          if (!workout) throw new Error("Missing test workout");
+          expect(values.p_revision).toBe(workout.revision);
+          workout = {
+            ...workout,
+            actual: values.p_actual,
+            revision: workout.revision + 1,
+          };
+          if (values.p_finish) {
+            expect(values.p_actual[0]?.sets[0]).toMatchObject({
+              status: "completed",
+              actual: { reps: 9 },
+            });
+            workout = {
+              ...workout,
+              status: "completed",
+              finished_at: timestamp,
+            };
+          }
+          return route.fulfill({ headers, json: workout.revision });
+        }
+      }
+      await route.fallback();
+    },
+  );
+
+  await page.goto("./#/programs");
+  await expect(
+    page.getByRole("heading", { name: "Training programs" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Quick actions" }),
+  ).toHaveCount(fancy ? 1 : 0);
+  if (fancy) {
+    await expect(
+      page.getByRole("link", { name: "Progress", exact: true }).last(),
+    ).toHaveAttribute("href", "#/progress");
+    await expect(
+      page.getByRole("link", { name: "Goals", exact: true }).last(),
+    ).toHaveAttribute("href", "#/goals");
+  }
+  await page.getByRole("button", { name: "Create program" }).click();
+  await page.getByLabel("Program name").fill("Pull session");
+  await page.getByLabel("Workout template name").fill("Pull day");
+  if (fancy)
+    await expect(
+      page.getByRole("region", { name: "Exercise catalog" }),
+    ).toBeVisible();
+  for (const exercise of exercises) {
+    if (!fancy)
+      await page
+        .getByRole("button", { name: "Add exercise", exact: true })
+        .click();
+    await page
+      .getByRole("button", {
+        name: fancy ? "Add " + exercise.name_en : exercise.name_en,
+        exact: true,
+      })
+      .click();
+  }
+  const pullUp = page
+    .getByRole("article")
+    .filter({ has: page.getByRole("heading", { name: "Assisted pull-up" }) });
+  await pullUp.getByLabel("Repetitions").fill("8");
+  await pullUp.getByLabel("Repetitions").press("Tab");
+  await page
+    .getByRole("button", { name: fancy ? "Save program" : "Save changes" })
+    .click();
+  const card = page
+    .getByRole("article")
+    .filter({ has: page.getByRole("heading", { name: "Pull session" }) });
+  await expect(card).toBeVisible();
+  if (!fancy)
+    await card.getByRole("button", { name: "Workout templates" }).click();
+  await card
+    .getByRole("button", { name: "Start workout", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", {
+      level: 1,
+      name: fancy ? "Workout in progress" : "Pull session",
+    }),
+  ).toBeVisible();
+  const active = page
+    .getByRole("article")
+    .filter({ has: page.getByRole("heading", { name: "Assisted pull-up" }) });
+  if (fancy) {
+    await expect(
+      page.getByRole("heading", { name: "Cable row", exact: true }),
+    ).toHaveCount(0);
+    await page.getByRole("button", { name: "+15 s", exact: true }).click();
+    await expect(page.getByRole("timer")).toHaveText("01:45");
+    const accessibility = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+      .analyze();
+    expect(accessibility.violations).toEqual([]);
+    expect(
+      await page
+        .locator("body")
+        .evaluate((body) => body.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+  }
+  await active.getByLabel("Repetitions").fill("9");
+  await active.getByRole("button", { name: "Complete set" }).click();
+  if (fancy) {
+    await expect(
+      page.getByRole("progressbar", { name: "Exercise progress" }),
+    ).toHaveAttribute("value", "1");
+    await page.getByRole("button", { name: "Cable row", exact: true }).click();
+    await expect(
+      page.getByRole("heading", { name: "Cable row", exact: true }),
+    ).toBeFocused();
+    await page.getByRole("button", { name: "Previous exercise" }).click();
+    await expect(active.getByLabel("Repetitions")).toHaveValue("9");
+  }
+  await page.getByRole("button", { name: "Finish workout" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Workout history" }),
+  ).toBeVisible();
+  if (fancy) {
+    await page.goto("./#/programs");
+    await expect(
+      page.getByRole("link", { name: /Pull session/ }),
+    ).toHaveAttribute("href", "#/workouts/" + workoutId);
+  }
 }

@@ -1,19 +1,28 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Play, Plus } from "lucide-react";
+import { Dumbbell, Play, Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import type { Profile } from "@/features/account/api";
+import type { AppearanceTheme } from "@/shared/appearance-theme";
 import { Button, Notice, Spinner } from "@/shared/ui";
 import { programs, removeProgram, saveProgram, startWorkout } from "./api";
+import { FancyProgramOverview } from "./fancy-program-overview";
 import type { Program } from "./model";
 import { ProgramEditor } from "./program-editor";
+import "./fancy-training.css";
 
 type Action =
   | { program: Program; kind: "archive" | "remove" | "copy" }
   | { program: Program; kind: "start"; template: string };
 
-export function ProgramsPage({ profile }: { profile: Profile }) {
+export function ProgramsPage({
+  profile,
+  theme,
+}: {
+  profile: Profile;
+  theme: AppearanceTheme;
+}) {
   const { t } = useTranslation();
   const client = useQueryClient();
   const navigate = useNavigate();
@@ -23,6 +32,7 @@ export function ProgramsPage({ profile }: { profile: Profile }) {
   const [confirmation, setConfirmation] = useState<Action>();
   const [details, setDetails] = useState("");
   const id = profile.user_id;
+  const fancy = theme === "fancy";
   const key = ["programs", id];
   const list = useQuery({
     queryKey: [...key, archived, offset],
@@ -52,18 +62,19 @@ export function ProgramsPage({ profile }: { profile: Profile }) {
       }
     },
   });
-  return (
-    <div className="page-stack">
-      <header className="page-heading heading-actions">
-        <div>
-          <h1>{t("training.programs")}</h1>
-          <p>{t("training.programsText")}</p>
-        </div>
-        <Button onClick={() => setEditor("new")}>
-          <Plus size={19} aria-hidden="true" />
-          {t("training.newProgram")}
-        </Button>
-      </header>
+  const programEditor = editor && (
+    <ProgramEditor
+      key={editor === "new" ? "new" : editor.id}
+      id={id}
+      imperial={profile.units === "imperial"}
+      current={editor === "new" ? undefined : editor}
+      fancy={fancy}
+      onSaved={refresh}
+      onClose={() => setEditor(undefined)}
+    />
+  );
+  const overview = (
+    <>
       <div className="actions">
         <Button
           variant="outline"
@@ -86,16 +97,7 @@ export function ProgramsPage({ profile }: { profile: Profile }) {
           {t("training.archived")}
         </Button>
       </div>
-      {editor && (
-        <ProgramEditor
-          key={editor === "new" ? "new" : editor.id}
-          id={id}
-          imperial={profile.units === "imperial"}
-          current={editor === "new" ? undefined : editor}
-          onSaved={refresh}
-          onClose={() => setEditor(undefined)}
-        />
-      )}
+      {!fancy && programEditor}
       {list.isPending && <Spinner />}
       {list.isError && (
         <div className="actions">
@@ -110,19 +112,62 @@ export function ProgramsPage({ profile }: { profile: Profile }) {
         <p className="muted">{t("training.noPrograms")}</p>
       )}
       {list.data?.map((row) => (
-        <article key={row.id} className="panel form-stack">
+        <article
+          key={row.id}
+          className={
+            fancy ? "panel form-stack fancy-program-card" : "panel form-stack"
+          }
+        >
           <div className="heading-actions">
-            <div>
-              <h2>{row.name}</h2>
-              {row.description && <p className="muted">{row.description}</p>}
+            <div className={fancy ? "fancy-program-name" : undefined}>
+              {fancy && (
+                <span className="fancy-training-symbol">
+                  <Dumbbell size={24} aria-hidden="true" />
+                </span>
+              )}
+              <div>
+                <h2>{row.name}</h2>
+                {row.description && <p className="muted">{row.description}</p>}
+                {fancy && (
+                  <small className="muted">
+                    {t("training.programExercises", {
+                      count: row.templates.reduce(
+                        (sum, template) => sum + template.exercises.length,
+                        0,
+                      ),
+                    })}
+                  </small>
+                )}
+              </div>
             </div>
-            <Button
-              variant="ghost"
-              aria-expanded={details === row.id}
-              onClick={() => setDetails(details === row.id ? "" : row.id)}
-            >
-              {t("training.templates")}
-            </Button>
+            <div className="actions">
+              {fancy && !archived && row.templates.length === 1 && (
+                <Button
+                  variant="outline"
+                  className="fancy-start-workout"
+                  disabled={mutation.isPending}
+                  onClick={() => {
+                    const template = row.templates[0];
+                    if (template)
+                      mutation.mutate({
+                        kind: "start",
+                        program: row,
+                        template: template.id,
+                      });
+                  }}
+                >
+                  <Play size={16} aria-hidden="true" />
+                  {t("training.start")}
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                aria-expanded={details === row.id}
+                onClick={() => setDetails(details === row.id ? "" : row.id)}
+              >
+                {t("training.templates")}
+              </Button>
+            </div>
           </div>
           {details === row.id &&
             row.templates.map((template) => (
@@ -133,7 +178,7 @@ export function ProgramsPage({ profile }: { profile: Profile }) {
                     <small className="muted"> · {t("training.deload")}</small>
                   )}
                 </h3>
-                {!archived && (
+                {!archived && (!fancy || row.templates.length !== 1) && (
                   <Button
                     variant="outline"
                     disabled={mutation.isPending}
@@ -231,6 +276,44 @@ export function ProgramsPage({ profile }: { profile: Profile }) {
             {t("common.next")}
           </Button>
         </div>
+      )}
+    </>
+  );
+  return (
+    <div
+      className={
+        fancy ? "page-stack fancy-workspace fancy-training" : "page-stack"
+      }
+    >
+      {fancy && programEditor ? (
+        programEditor
+      ) : (
+        <>
+          <header className="page-heading heading-actions">
+            <div className={fancy ? "fancy-title" : undefined}>
+              {fancy && (
+                <span>
+                  <Dumbbell size={25} aria-hidden="true" />
+                </span>
+              )}
+              <div>
+                <h1>{t("training.programs")}</h1>
+                <p>{t("training.programsText")}</p>
+              </div>
+            </div>
+            <Button onClick={() => setEditor("new")}>
+              <Plus size={19} aria-hidden="true" />
+              {t("training.newProgram")}
+            </Button>
+          </header>
+          {fancy ? (
+            <FancyProgramOverview id={id} timezone={profile.timezone}>
+              {overview}
+            </FancyProgramOverview>
+          ) : (
+            overview
+          )}
+        </>
       )}
     </div>
   );

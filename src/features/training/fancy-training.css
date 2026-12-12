@@ -1,0 +1,289 @@
+.fancy-training-stats,
+.fancy-training-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 0.75rem;
+}
+
+.fancy-training-stat {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 0.85rem;
+  align-items: center;
+}
+
+.fancy-training-stat p {
+  color: var(--muted);
+}
+
+.fancy-training-stat strong {
+  font-size: 1.65rem;
+  font-weight: 750;
+  line-height: 1.15;
+}
+
+.fancy-training-symbol {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.85rem;
+  aspect-ratio: 1;
+  border-radius: 0.7rem;
+  color: #b6f285;
+  background: #27392b;
+}
+
+.fancy-training-stat:last-child .fancy-training-symbol {
+  color: #dab0ff;
+  background: #36294b;
+}
+
+.fancy-training .fancy-program-card {
+  border-inline-start: 0.25rem solid #88eb42;
+}
+
+.fancy-program-name,
+.fancy-exercise-title {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fancy-training .fancy-start-workout {
+  color: #b6f285;
+  border-color: #83d745;
+}
+
+.fancy-training .button-outline[aria-pressed="true"] {
+  color: #b6f285;
+  border-color: #83d745;
+  background: #25352a;
+}
+
+.fancy-training-shortcuts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.fancy-training-shortcuts .button {
+  flex-direction: column;
+  min-height: 5rem;
+  padding-inline: 0.45rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.fancy-training-shortcuts svg,
+.fancy-recent-workout svg,
+.fancy-training .inline-icon {
+  flex: none;
+  color: #b6f285;
+}
+
+.fancy-recent-workout {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.55rem 0.4rem;
+  border-radius: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.fancy-recent-workout:hover {
+  background: var(--secondary);
+}
+
+.fancy-recent-workout small,
+.fancy-workout-order small,
+.fancy-catalog-list small {
+  display: block;
+}
+
+.fancy-training-template .small-record {
+  padding: 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: #222837;
+}
+
+.fancy-training-template .small-record > .heading-actions {
+  align-items: start;
+}
+
+.fancy-training-template .small-record .actions {
+  gap: 0.25rem;
+}
+
+.fancy-training-template .planner-set {
+  background: #1a202b;
+}
+
+.fancy-catalog-list {
+  display: grid;
+  gap: 0.4rem;
+  max-height: min(60vh, 37rem);
+  overflow: auto;
+  padding: 0.35rem;
+}
+
+.fancy-catalog-list .button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  width: 100%;
+  padding: 0.45rem;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.fancy-catalog-list .fancy-training-symbol {
+  width: 2rem;
+}
+
+.fancy-catalog-add {
+  color: #b6f285;
+}
+
+.fancy-catalog-list small {
+  margin-top: 0.18rem;
+  font-weight: 400;
+}
+
+.fancy-workout-progress,
+.fancy-workout-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 0.9rem;
+}
+
+.fancy-workout-progress > .actions {
+  gap: 1rem;
+}
+
+.fancy-workout-progress > .actions span {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.fancy-workout-progress svg {
+  color: #b6f285;
+}
+
+.fancy-workout-progress progress {
+  height: 0.65rem;
+}
+
+.fancy-workout-order ol {
+  display: grid;
+  gap: 0.45rem;
+  max-height: min(44vh, 30rem);
+  overflow: auto;
+  padding: 0.35rem;
+}
+
+.fancy-workout-order .button {
+  justify-content: start;
+  width: 100%;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.fancy-exercise-step {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.7rem;
+  height: 1.7rem;
+  border: 1px solid var(--field-border);
+  border-radius: 50%;
+}
+
+.fancy-prescription-note {
+  margin-top: 0.7rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #735790;
+  border-radius: 0.6rem;
+  color: #e6ccff;
+  background: #312640;
+}
+
+.fancy-training .workout-set.completed {
+  border-color: #698455;
+  background: #26372a;
+}
+
+.fancy-training-disclosure[open] > summary {
+  margin-bottom: 0.65rem;
+}
+
+.fancy-rest-timer .actions {
+  align-items: end;
+}
+
+.fancy-rest-timer .field {
+  flex: 1 1 100%;
+}
+
+.fancy-timer-ring {
+  display: grid;
+  width: min(100%, 10rem);
+  aspect-ratio: 1;
+  margin: 0.85rem auto 0;
+  padding: 0.65rem;
+  border-radius: 50%;
+  background: conic-gradient(
+    #88eb42 var(--training-progress),
+    #404657 var(--training-progress)
+  );
+}
+
+.fancy-timer-face {
+  display: grid;
+  place-content: center;
+  border-radius: inherit;
+  background: #1c222c;
+  text-align: center;
+}
+
+.fancy-timer-face .timer-value {
+  font-size: 2.35rem;
+  line-height: 1.1;
+}
+
+@media (min-width: 66rem) {
+  .fancy-workout-progress {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .fancy-workout-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(15rem, 0.55fr);
+  }
+
+  .fancy-workout-order {
+    grid-column: 1 / -1;
+  }
+
+  .fancy-workout-order ol {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  }
+}
+
+@media (min-width: 81rem) {
+  .fancy-workout-grid {
+    grid-template-columns: minmax(12rem, 0.75fr) minmax(0, 1.65fr) minmax(
+        13rem,
+        0.85fr
+      );
+  }
+
+  .fancy-workout-order {
+    grid-column: auto;
+  }
+
+  .fancy-workout-order ol {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

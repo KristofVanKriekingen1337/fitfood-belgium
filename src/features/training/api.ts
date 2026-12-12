@@ -85,6 +85,50 @@ export function removeProgram(id: string) {
   return result(backend().from("training_programs").delete().eq("id", id));
 }
 
+export async function programCounts(id: string) {
+  const count = (archived: boolean) => {
+    const query = backend()
+      .from("training_programs")
+      .select("id", { count: "exact", head: true })
+      .eq("owner_id", id);
+    return archived
+      ? query.not("archived_at", "is", null)
+      : query.is("archived_at", null);
+  };
+  const [active, archived] = await Promise.all([count(false), count(true)]);
+  if (active.error || archived.error) throw active.error ?? archived.error;
+  return { active: active.count, archived: archived.count };
+}
+
+export async function programActivity(
+  id: string,
+  from: string,
+  through: string,
+) {
+  const completed = () =>
+    backend()
+      .from("workouts")
+      .select("id", { count: "exact", head: true })
+      .eq("owner_id", id)
+      .eq("status", "completed");
+  const [month, recent] = await Promise.all([
+    completed().gte("workout_day", from).lte("workout_day", through),
+    result(
+      backend()
+        .from("workouts")
+        .select("id,title,workout_day,started_at,finished_at")
+        .eq("owner_id", id)
+        .eq("status", "completed")
+        .order("workout_day", { ascending: false })
+        .order("started_at", { ascending: false })
+        .order("id")
+        .limit(3),
+    ),
+  ]);
+  if (month.error) throw month.error;
+  return { month: month.count, recent: recent ?? [] };
+}
+
 export function startWorkout(
   title: string,
   program?: string,

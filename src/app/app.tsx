@@ -257,12 +257,12 @@ function SignedIn({
           />
           <Route
             path="programs"
-            element={<ProgramsPage profile={profile.data} />}
+            element={<ProgramsPage profile={profile.data} theme={theme} />}
           />
           <Route path="workouts" element={<WorkoutsPage id={id} />} />
           <Route
             path="workouts/:id"
-            element={<WorkoutPage profile={profile.data} />}
+            element={<WorkoutPage profile={profile.data} theme={theme} />}
           />
           <Route
             path="coaching"

@@ -122,7 +122,7 @@ export default {
     appearance: "Appearance",
     appearanceTheme: "Theme",
     appearanceThemeHelp:
-      "Choose how Food Diary and Daily Habits look across devices.",
+      "Choose how Food Diary, Daily Habits and Training look across devices.",
     appearanceThemeBasic: "Basic Theme",
     appearanceThemeFancy: "Fancy Theme",
     saveAppearanceTheme: "Save theme",

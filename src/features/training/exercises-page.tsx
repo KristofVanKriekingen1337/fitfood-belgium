@@ -57,20 +57,27 @@ function ExerciseWorkspace({
   const [editor, setEditor] = useState<Exercise | "new">();
   const [archive, setArchive] = useState(false);
   const mutation = useMutation({
-    mutationFn: ({ record, id }: { record: ExerciseInput; id?: string }) =>
-      saveExercise(record, id),
+    mutationFn: ({
+      record,
+      id,
+    }: {
+      record: ExerciseInput | { restore_text: true };
+      id?: string;
+    }) => saveExercise(record, id),
     onSuccess: async (_data, { record }) => {
       setEditor(undefined);
 
       setArchive(false);
-      if (isDetail && record.archive)
+      if (isDetail && "archive" in record && record.archive)
         void navigate("/exercises" + search, { replace: true });
-      await client.invalidateQueries({ queryKey: ["exercises", id] });
+      await client.invalidateQueries({
+        predicate: (q) => q.queryKey.includes("exercises"),
+      });
     },
   });
   const current = editor === "new" ? undefined : editor;
   const exercise = detail.data;
-  const editorForm = editor && (
+  const editorForm = canManage && editor && (
     <ExerciseEditor
       current={current}
       canManage={canManage}
@@ -80,18 +87,40 @@ function ExerciseWorkspace({
       save={(record) => mutation.mutate({ record, id: current?.id })}
     />
   );
-  const actions = !editor &&
+  const actions = canManage &&
+    !editor &&
     exercise &&
-    (exercise.owner_id === id || (canManage && exercise.owner_id === null)) && (
+    (exercise.owner_id === id || exercise.owner_id === null) && (
       <div className="actions">
         <Button
           variant="outline"
+          disabled={mutation.isPending}
           onClick={() => {
+            mutation.reset();
+            setArchive(false);
             setEditor(exercise);
           }}
         >
           {t("common.edit")}
         </Button>
+        {!archive && (
+          <Button
+            variant="outline"
+            disabled={mutation.isPending}
+            onClick={() => {
+              if (window.confirm(t("training.confirmRestore")))
+                mutation.mutate({
+                  id: exercise.id,
+                  record: { restore_text: true },
+                });
+            }}
+          >
+            {t("training.restoreText")}
+          </Button>
+        )}
+        {mutation.isSuccess && "restore_text" in mutation.variables.record && (
+          <span role="status">{t("training.restored")}</span>
+        )}
         {archive ? (
           <>
             <span>{t("training.confirmArchive")}</span>
@@ -112,7 +141,11 @@ function ExerciseWorkspace({
             </Button>
           </>
         ) : (
-          <Button variant="ghost" onClick={() => setArchive(true)}>
+          <Button
+            variant="ghost"
+            disabled={mutation.isPending}
+            onClick={() => setArchive(true)}
+          >
             {t("training.archive")}
           </Button>
         )}
@@ -139,7 +172,7 @@ function ExerciseWorkspace({
               <p>{t("training.fancyExercisesText")}</p>
             </div>
           </div>
-          {!editor && (
+          {canManage && !editor && (
             <Button
               onClick={() => {
                 setEditor("new");

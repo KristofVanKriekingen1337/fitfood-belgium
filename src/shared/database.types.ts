@@ -243,7 +243,7 @@ export type Database = {
       habit_streaks: Rpc<{ p_day: string }, HabitStreak[]>;
       review_exercise_import: Rpc<{ approval: string | null }, unknown>;
       save_exercise: Rpc<
-        { p_id: string | null; p_data: ExerciseInput },
+        { p_id: string | null; p_data: ExerciseInput | { restore_text: true } },
         string
       >;
       save_program: Rpc<

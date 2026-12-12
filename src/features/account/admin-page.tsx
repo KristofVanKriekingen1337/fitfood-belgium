@@ -121,10 +121,7 @@ export function AdminPage({ actor }: { actor: string }) {
     <div className="page-stack">
       <header className="page-heading">
         <h1>{t("account.adminTitle")}</h1>
-        <Link
-          className="button button-outline"
-          to="/exercises?verification=needs_review"
-        >
+        <Link className="button button-outline" to="/exercises">
           {t("training.reviewQueue")}
         </Link>
         <p>{t("account.adminText")}</p>

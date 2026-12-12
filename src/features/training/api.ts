@@ -30,14 +30,7 @@ export async function searchExercises(
   if (text) q = q.ilike("search_words", "*" + text + "*");
   if (filters.scope === "mine") q = q.eq("owner_id", owner);
   if (filters.scope === "publicCatalog") q = q.is("owner_id", null);
-  for (const key of [
-    "level",
-    "category",
-    "mechanic",
-    "force",
-    "verification",
-    "source",
-  ] as const) {
+  for (const key of ["level", "category", "mechanic", "force"] as const) {
     const value = filters[key];
     if (value) q = value === "unspecified" ? q.is(key, null) : q.eq(key, value);
   }
@@ -53,9 +46,6 @@ export async function searchExercises(
           ? q.filter(key, "eq", "{}")
           : q.contains(key, [value]);
   }
-  if (filters.missing === "images") q = q.filter("images", "eq", "{}");
-  if (filters.missing === "instructions")
-    q = q.filter("instructions", "eq", "{}");
   const response = await q
     .order(filters.sort === "recent" ? "created_at" : "name_en", {
       ascending: !["recent", "desc"].includes(filters.sort ?? ""),
@@ -141,7 +131,10 @@ export async function uploadImage(file: File) {
   return z.object({ path: z.string() }).parse(response.data).path;
 }
 
-export function saveExercise(data: ExerciseInput, id?: string) {
+export function saveExercise(
+  data: ExerciseInput | { restore_text: true },
+  id?: string,
+) {
   return result(
     backend().rpc("save_exercise", { p_id: id ?? null, p_data: data }),
   );

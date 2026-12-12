@@ -30,9 +30,6 @@ export function CatalogControls({
         <div className="form-grid">
           {Object.entries({
             ...taxonomy,
-            source: ["fitfood", "free-exercise-db"],
-            verification: ["needs_review", "reviewed", "imported"],
-            missing: ["images", "instructions"],
             sort: ["asc", "desc", "recent"],
           }).map(([key, values]) => (
             <label key={key} className="field">

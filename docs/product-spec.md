@@ -1458,7 +1458,7 @@ Administrators and approved trainers can manage global exercises.
 
 ## 27. Custom exercises
 
-Active members can create, edit and archive their own exercises. Active trainers and administrators also manage the global catalog. Protect active program references when archiving.
+Only active trainers and administrators can create, edit, restore text and archive their own exercises and global catalog exercises. Members can browse, favorite and use exercises. Protect active program references when archiving.
 
 Custom exercises must not automatically become available to the global community.
 
@@ -1522,7 +1522,7 @@ Supported measurement types include:
 | Wall balls | Repetitions, weight |
 | Resistance band exercise | Repetitions, band |
 
-Exercise owners can choose tracking presets and individual fields. Programs can override tracking fields without modifying the catalog.
+Authorized exercise managers can choose tracking presets and individual fields. Programs can override tracking fields without modifying the catalog.
 
 The workout interface must dynamically display the appropriate fields.
 

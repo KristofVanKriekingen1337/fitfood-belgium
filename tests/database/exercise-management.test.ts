@@ -36,11 +36,27 @@ beforeAll(async () => {
   );
 });
 
+it("retires the 16 unmapped seeds and keeps the seven import targets", async () => {
+  expect(
+    (
+      await db.query(
+        "select count(*)::int as archived from exercises where archived_at is not null",
+      )
+    ).rows,
+  ).toEqual([{ archived: 16 }]);
+  expect(
+    (
+      await db.query(
+        "select count(*)::int as active from exercises where owner_id is null and archived_at is null",
+      )
+    ).rows,
+  ).toEqual([{ active: 7 }]);
+});
 afterAll(async () => {
   await db?.close();
 });
 
-it("allows personal management but denies global writes and hard deletion", async () => {
+it("keeps personal exercises readable but denies members all definition writes", async () => {
   await actor(db, trainee);
   const readExercise =
     "select name_en, archived_at from public.exercises where id = $1";
@@ -59,11 +75,23 @@ it("allows personal management but denies global writes and hard deletion", asyn
   await expect(
     db.query(save, [null, { ...exercise, global: true }]),
   ).rejects.toMatchObject({ code: "42501" });
-  await db.query(save, [null, exercise]);
-  await db.query(save, [
-    legacyExercise,
-    { ...exercise, name_en: "Legacy exercise" },
-  ]);
+  for (const [id, payload] of [
+    [null, exercise],
+    [legacyExercise, exercise],
+    [legacyExercise, { archive: true }],
+    [legacyExercise, { restore_text: true }],
+    [global!.id, { restore_text: true }],
+  ]) {
+    await expect(db.query(save, [id, payload])).rejects.toMatchObject({
+      code: "42501",
+    });
+  }
+  await expect(
+    db.query("select private.save_exercise(null,$1)", [exercise]),
+  ).rejects.toMatchObject({ code: "42501" });
+  await expect(
+    db.query("select * from private.exercise_original_text"),
+  ).rejects.toMatchObject({ code: "42501" });
   await expect(
     db.query("delete from public.exercises where id = $1", [legacyExercise]),
   ).rejects.toMatchObject({ code: "42501" });
@@ -90,11 +118,44 @@ it.each([
     expect((await db.query(readExercise, [exerciseId])).rows).toEqual([
       { ...updated, archived: false },
     ]);
+    await db.query(save, [
+      exerciseId,
+      {
+        ...renamed,
+        notes: "Changed",
+        instructions: ["Changed"],
+        rest_seconds: 42,
+        fields: ["hold"],
+      },
+    ]);
+    await db.query(save, [
+      exerciseId,
+      { restore_text: true, fields: ["reps"] },
+    ]);
+    expect(
+      (
+        await db.query(
+          "select name_en,notes,instructions,rest_seconds,fields from exercises where id=$1",
+          [exerciseId],
+        )
+      ).rows,
+    ).toEqual([
+      {
+        name_en: exercise.name_en,
+        notes: null,
+        instructions: [],
+        rest_seconds: 42,
+        fields: ["hold"],
+      },
+    ]);
     await db.query(save, [exerciseId, { ...renamed, archive: true }]);
     expect((await db.query(readExercise, [exerciseId])).rows).toEqual([
-      { ...updated, archived: true },
+      { ...updated, name_en: exercise.name_en, archived: true },
     ]);
   }
+  await expect(
+    db.query(save, [legacyExercise, { restore_text: true }]),
+  ).rejects.toMatchObject({ code: "42501" });
   await expect(
     db.query(save, [legacyExercise, exercise]),
   ).rejects.toMatchObject({ code: "42501" });
@@ -178,9 +239,11 @@ it("restricts imports, rejects arbitrary media, and keeps replacements and favor
   await actor(db, trainee);
   const sql = "select public.import_exercise_batch($1) as n";
   await expect(db.query(sql, ["[]"])).rejects.toMatchObject({ code: "42501" });
+  await actor(db, admin);
   await expect(
     db.query(save, [null, { ...exercise, images: ["../bad.jpg"] }]),
   ).rejects.toThrow("Invalid image");
+  await actor(db, trainee);
   const original = (
     await db.query<{ id: string }>(
       "select id from exercises where name_en='Pull-up'",
@@ -240,6 +303,15 @@ it("restricts imports, rejects arbitrary media, and keeps replacements and favor
       ])
     ).rows,
   ).toEqual([{ name_en: exercise.name_en, verification: "reviewed" }]);
+  await actor(db, admin);
+  await db.query(save, [original, { restore_text: true }]);
+  expect(
+    (
+      await db.query("select name_en,instructions from exercises where id=$1", [
+        original,
+      ])
+    ).rows,
+  ).toEqual([{ name_en: "Pullups", instructions: ["First", "Next"] }]);
 });
 it("limits private images to authorized readers and prevents direct uploads", async () => {
   await db.exec("reset role");
@@ -250,25 +322,30 @@ it("limits private images to authorized readers and prevents direct uploads", as
       )
     ).rows,
   ).toEqual([{ public: false }]);
-  const path = "user/" + trainee + "/" + legacyExercise + ".jpg";
+  const path = "user/" + admin + "/" + legacyExercise + ".jpg";
   await db.query("insert into storage.objects values ('exercise-images',$1)", [
     path,
   ]);
-  await actor(db, trainee);
-  await db.query(save, [legacyExercise, { ...exercise, images: [path] }]);
+  await actor(db, admin);
+  await db.query(save, [null, { ...exercise, images: [path] }]);
   expect((await db.query("select name from storage.objects")).rows).toEqual([
     { name: path },
   ]);
   await expect(
     db.query("insert into storage.objects values ('exercise-images','bad')"),
   ).rejects.toMatchObject({ code: "42501" });
-  await actor(db, admin);
+  await actor(db, trainee);
   expect((await db.query("select name from storage.objects")).rows).toEqual([]);
   await expect(
     db.query(save, [null, { ...exercise, images: [path] }]),
-  ).rejects.toThrow("Invalid image");
+  ).rejects.toMatchObject({ code: "42501" });
 });
 it("preserves program measurement overrides and blocks archive while in use", async () => {
+  await db.exec("reset role");
+  await db.query(
+    "insert into private.user_roles(user_id,role) values ($1,'trainer')",
+    [trainee],
+  );
   await actor(db, trainee);
   const plan = [
     {
@@ -313,4 +390,30 @@ it("preserves program measurement overrides and blocks archive while in use", as
       )
     ).rows,
   ).toEqual([{ fields: ["hold"] }]);
+});
+
+it("preserves modified seeds and ambiguous same-name legacy globals", async () => {
+  const copy = await migrate(async (database, file) => {
+    if (file !== "20261212090000_exercise_library.sql") return;
+    await database.exec(`
+ update exercises set rest_seconds=42 where name_en='Running';
+ insert into exercises(owner_id,name_en,name_nl,category,muscle_groups,equipment,fields)
+ select null,name_en,name_nl,category,muscle_groups,equipment,fields from exercises where name_en='Cycling';
+ `);
+  });
+  try {
+    expect(
+      (
+        await copy.query(
+          "select name_en from exercises where name_en in ('Cycling','Running') and archived_at is null order by name_en",
+        )
+      ).rows,
+    ).toEqual([
+      { name_en: "Cycling" },
+      { name_en: "Cycling" },
+      { name_en: "Running" },
+    ]);
+  } finally {
+    await copy.close();
+  }
 });

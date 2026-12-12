@@ -3,7 +3,6 @@ import {
   Bell,
   ClipboardCheck,
   LayoutGrid,
-  LockKeyhole,
   LogOut,
   Menu,
   PanelLeftClose,
@@ -45,7 +44,6 @@ const links: {
   },
   { route: "/notifications", icon: Bell, label: "coaching.notifications" },
   { route: "/profile", icon: UserRound, label: "nav.profile" },
-  { route: "/privacy", icon: LockKeyhole, label: "privacy.title" },
   { route: "/trainer-application", icon: ClipboardCheck, label: "nav.trainer" },
   {
     route: "/administration",

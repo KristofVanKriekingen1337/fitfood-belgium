@@ -675,7 +675,7 @@ User profiles contain:
 - Notification preferences.
 - Dashboard preferences.
 - Visibility preferences for optional navigation links.
-- Shared appearance preference for Food Diary and Daily Habits.
+- Shared appearance preference for Profile, Food Diary, Daily Habits and personal training screens.
 - Gamification preferences.
 
 Members can show or hide Food diary, Food database, Meals, Daily habits, Training programs, Workout history, Exercises, Progress, Goals, Achievements, and Coaching in the navigation menu. Preferences apply across devices and do not change access to those features or remove saved data.
@@ -2560,7 +2560,7 @@ Support data exports in:
 - JSON.
 - CSV where appropriate.
 
-Account deletion is available from Profile and Data and privacy. A confirmation dialog explains that deleting the account permanently removes its personal tracking records. Deletion requires explicit confirmation and a recent sign-in.
+Profile groups personal details in Profile, theme and menu visibility in Appearance, and data export, account activity and deletion in Data and privacy. A confirmation dialog explains that deleting the account permanently removes its personal tracking records. Deletion requires explicit confirmation and a recent sign-in.
 
 Implement account deletion using a secure privileged backend operation.
 

@@ -389,6 +389,7 @@ test("saves the shared theme for Food Diary and Daily Habits", async ({
     });
   });
   await page.goto("./#/profile");
+  await page.getByRole("tab", { name: "Appearance" }).click();
   const form = page.getByRole("form", { name: "Appearance" });
   const theme = form.getByLabel("Theme", { exact: true });
   const save = form.getByRole("button", { name: "Save theme" });
@@ -401,6 +402,10 @@ test("saves the shared theme for Food Diary and Daily Habits", async ({
   await save.focus();
   await page.keyboard.press("Enter");
   await expect(form.getByRole("status")).toHaveText("Theme saved.");
+  await expect(page.locator("html")).toHaveCSS(
+    "background-image",
+    /radial-gradient/,
+  );
 
   await page.goto("./#/diary?date=2026-02-13");
   await expect(page.getByRole("heading", { name: "Macros" })).toBeVisible();
@@ -411,11 +416,12 @@ test("saves the shared theme for Food Diary and Daily Habits", async ({
   await expect(
     page.getByRole("heading", { name: "Today’s progress" }),
   ).toBeVisible();
-  await page.goto("./#/profile");
+  await page.goto("./#/profile?tab=appearance");
   await expect(theme).toHaveValue("fancy");
   await theme.selectOption("basic");
   await save.click();
   await expect(form.getByRole("status")).toHaveText("Theme saved.");
+  await expect(page.locator("html")).toHaveCSS("background-image", "none");
   await page.goto("./#/diary?date=2026-02-13");
   await expect(
     page.getByRole("heading", { name: "Daily nutrition" }),
@@ -428,6 +434,91 @@ test("saves the shared theme for Food Diary and Daily Habits", async ({
   await expect(
     page.getByRole("heading", { name: "Today’s progress" }),
   ).toHaveCount(0);
+});
+
+test.describe("Fancy Profile", () => {
+  test.use({ diaryTheme: "fancy" });
+
+  test("organizes settings in keyboard-accessible tabs with privacy exports", async ({
+    page,
+  }) => {
+    const headers = { "access-control-allow-origin": "*" };
+    await page.route(
+      /127\.0\.0\.1:54321\/rest\/v1\/rpc\/(?:my_account_activity|export_my_data)$/,
+      async (route) => {
+        if (route.request().method() === "OPTIONS") return route.fallback();
+        const json = route.request().url().endsWith("/my_account_activity")
+          ? [
+              {
+                id: "fixture-activity",
+                action: "coaching_requested",
+                created_at: "2026-03-05T12:00:00Z",
+              },
+            ]
+          : { diary: [] };
+        return route.fulfill({ headers, json });
+      },
+    );
+    await page.goto("./#/profile");
+    const tabs = page.getByRole("tablist", { name: "Profile sections" });
+    const profile = tabs.getByRole("tab", { name: "Profile", exact: true });
+    const appearance = tabs.getByRole("tab", {
+      name: "Appearance",
+      exact: true,
+    });
+    const privacy = tabs.getByRole("tab", {
+      name: "Data and privacy",
+      exact: true,
+    });
+    await expect(tabs.getByRole("tab")).toHaveCount(3);
+    await expect(profile).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("html")).toHaveCSS(
+      "background-image",
+      /radial-gradient/,
+    );
+    await expect(
+      page.locator('#app-navigation a[href="#/privacy"]'),
+    ).toHaveCount(0);
+    await page.getByLabel("Display name").fill("Unsaved Athlete");
+    await profile.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(appearance).toBeFocused();
+    await expect(appearance).toHaveAttribute("aria-selected", "true");
+    await expect(
+      page.getByRole("form", { name: "Menu visibility" }),
+    ).toBeVisible();
+    await expect(page.getByLabel("Display name")).toBeHidden();
+    await page.keyboard.press("Home");
+    await expect(page.getByLabel("Display name")).toHaveValue(
+      "Unsaved Athlete",
+    );
+    await page.keyboard.press("End");
+    await expect(privacy).toBeFocused();
+    await expect(page).toHaveURL(/#\/profile\?tab=privacy$/);
+    await expect(
+      page.getByText("Coaching requested", { exact: true }),
+    ).toBeVisible();
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download JSON" }).click();
+    expect((await download).suggestedFilename()).toBe("fitfood-export.json");
+    await expect(
+      page.getByRole("button", { name: "Download diary CSV" }),
+    ).toBeVisible();
+    await page.reload();
+    await expect(privacy).toHaveAttribute("aria-selected", "true");
+    await expect(
+      page.getByRole("heading", { name: "Download your data" }),
+    ).toBeVisible();
+    expect(
+      await page
+        .locator("body")
+        .evaluate((body) => body.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+    const accessibility = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+      .analyze();
+    expect(accessibility.violations).toEqual([]);
+  });
 });
 
 test.describe("Fancy diary dashboard", () => {
@@ -461,10 +552,10 @@ test.describe("Fancy diary dashboard", () => {
 
     await page
       .getByRole("navigation", { name: "Workspace" })
-      .getByRole("link", { name: "Profile", exact: true })
+      .getByRole("link", { name: "Overview", exact: true })
       .click();
     await expect(
-      page.getByRole("heading", { name: "Profile", exact: true }),
+      page.getByRole("heading", { name: "Overview", exact: true }),
     ).toBeVisible();
     await expect(canvas).toHaveCSS("background-image", "none");
   });
@@ -608,7 +699,7 @@ test.describe("Dutch diary preferences", () => {
   test("falls back to Basic and offers both theme names in Dutch", async ({
     page,
   }) => {
-    await page.goto("./#/profile");
+    await page.goto("./#/profile?tab=appearance");
     const theme = page.getByLabel("Thema", { exact: true });
     await expect(theme).toHaveValue("basic");
     await expect(theme.getByRole("option", { name: "Basisthema" })).toHaveCount(
@@ -1001,6 +1092,7 @@ test("saves and restores optional menu links from Profile", async ({
   });
 
   await page.goto("./#/profile");
+  await page.getByRole("tab", { name: "Appearance" }).click();
   const form = page.getByRole("form", { name: "Menu visibility", exact: true });
   const links = page.locator("#app-navigation nav");
   await expect(form.getByRole("checkbox", { checked: true })).toHaveCount(11);
@@ -1024,13 +1116,14 @@ test("saves and restores optional menu links from Profile", async ({
   for (const route of ["diary", "progress", "coaching"]) {
     await expect(links.locator('a[href="#/' + route + '"]')).toHaveCount(0);
   }
-  for (const route of ["profile", "privacy", "notifications", "foods"]) {
+  for (const route of ["profile", "notifications", "foods"]) {
     await expect(links.locator('a[href="#/' + route + '"]')).toHaveCount(1);
   }
+  await expect(links.locator('a[href="#/privacy"]')).toHaveCount(0);
 
   await page.goto("./#/diary?date=2026-02-13");
   await expect(page.getByRole("heading", { name: "Food diary" })).toBeVisible();
-  await page.goto("./#/profile");
+  await page.goto("./#/profile?tab=appearance");
   await page.reload();
   await expect(diary).not.toBeChecked();
   await expect(progress).not.toBeChecked();
@@ -1853,6 +1946,8 @@ test("confirms account deletion from Profile and handles a stale session", async
   const confirm = dialog.getByRole("button", { name: "Delete my account" });
 
   await page.goto("./#/privacy");
+  await expect(page).toHaveURL(/#\/profile\?tab=privacy$/);
+  await expect(trigger).toHaveCount(1);
   await trigger.click();
   await expect(dialog).toBeVisible();
   await cancel.click();
@@ -1860,6 +1955,7 @@ test("confirms account deletion from Profile and handles a stale session", async
   expect(deletionRequests).toBe(0);
 
   await page.goto("./#/profile");
+  await page.getByRole("tab", { name: "Data and privacy" }).click();
   await trigger.click();
   await expect(dialog.getByText(/permanently removes/)).toBeVisible();
   await expect(cancel).toBeFocused();

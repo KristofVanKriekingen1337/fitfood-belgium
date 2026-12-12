@@ -61,7 +61,7 @@ function diaryCsv(data: Record<string, unknown>) {
   ].join("\r\n");
 }
 
-export function PrivacyPage({ id }: { id: string }) {
+export function PrivacySettings({ id }: { id: string }) {
   const { t, i18n } = useTranslation();
   const eventsQuery = useQuery({
     queryKey: ["account-activity", id],
@@ -81,10 +81,7 @@ export function PrivacyPage({ id }: { id: string }) {
   });
   return (
     <div className="page-stack">
-      <header className="page-heading">
-        <h1>{t("privacy.title")}</h1>
-        <p>{t("privacy.subtitle")}</p>
-      </header>
+      <p className="muted">{t("privacy.subtitle")}</p>
       <section className="panel form-stack">
         <h2>
           <Download size={20} className="inline-icon" aria-hidden="true" />

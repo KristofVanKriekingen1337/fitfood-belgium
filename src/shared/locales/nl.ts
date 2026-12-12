@@ -124,7 +124,7 @@ const nl: typeof en = {
     appearance: "Weergave",
     appearanceTheme: "Thema",
     appearanceThemeHelp:
-      "Kies hoe je voedingsdagboek en dagelijkse gewoontes eruitzien op al je apparaten.",
+      "Kies hoe je voedingsdagboek, dagelijkse gewoontes en trainingen eruitzien op al je apparaten.",
     appearanceThemeBasic: "Basisthema",
     appearanceThemeFancy: "Uitgebreid thema",
     saveAppearanceTheme: "Thema opslaan",

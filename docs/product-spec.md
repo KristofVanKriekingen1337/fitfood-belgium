@@ -1535,6 +1535,8 @@ Do not treat higher assistance weight as an improvement.
 
 ## 29. Training programs
 
+The Profile appearance preference also controls Training Programs, the personal program builder and active personal workouts. In Fancy Theme, the program overview includes current program counts and recent completed workouts. The builder places the exercise catalog next to the template editor when space permits. Active workouts show exercise-by-exercise logging and a rest timer.
+
 Use the following hierarchy:
 
 Training program

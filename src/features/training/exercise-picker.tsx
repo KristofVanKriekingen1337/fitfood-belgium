@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { CirclePlus, Dumbbell } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Field, Notice, Spinner } from "@/shared/ui";
@@ -10,10 +11,14 @@ export function ExercisePicker({
   owner,
   onPick,
   queryScope = [],
+  fancy = false,
+  disabled = false,
 }: {
   owner: string;
   onPick: (exercise: Exercise) => void;
   queryScope?: string[];
+  fancy?: boolean;
+  disabled?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const [text, setText] = useState("");
@@ -51,11 +56,44 @@ export function ExercisePicker({
         <p className="muted">{t("training.noExercises")}</p>
       )}
       {!!query.data?.length && (
-        <ul className="choice-list">
+        <ul className={fancy ? "fancy-catalog-list" : "choice-list"}>
           {query.data.map((exercise) => (
             <li key={exercise.id}>
-              <Button variant="outline" onClick={() => onPick(exercise)}>
-                {exerciseName(exercise, i18n.language)}
+              <Button
+                variant="outline"
+                disabled={disabled}
+                aria-label={
+                  fancy
+                    ? t("training.addNamedExercise", {
+                        name: exerciseName(exercise, i18n.language),
+                      })
+                    : undefined
+                }
+                onClick={() => onPick(exercise)}
+              >
+                {fancy && (
+                  <span className="fancy-training-symbol">
+                    <Dumbbell size={17} aria-hidden="true" />
+                  </span>
+                )}
+                <span>
+                  {exerciseName(exercise, i18n.language)}
+                  {fancy && (
+                    <small className="muted">
+                      {[
+                        ...(exercise.muscle_groups ?? []),
+                        ...(exercise.equipment ?? []),
+                      ].join(" · ") || exercise.category}
+                    </small>
+                  )}
+                </span>
+                {fancy && (
+                  <CirclePlus
+                    className="fancy-catalog-add"
+                    size={19}
+                    aria-hidden="true"
+                  />
+                )}
               </Button>
             </li>
           ))}

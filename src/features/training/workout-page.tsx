@@ -1,9 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Dumbbell,
+  Layers,
+  Plus,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router";
 import type { Profile } from "@/features/account/api";
+import type { AppearanceTheme } from "@/shared/appearance-theme";
 import { Button, Field, Notice, Select, Spinner } from "@/shared/ui";
 import { saveWorkout, workout } from "./api";
 import { ExercisePicker } from "./exercise-picker";
@@ -18,17 +26,24 @@ import type {
   WorkoutDraft,
 } from "./model";
 import { RestTimer } from "./rest-timer";
+import "./fancy-training.css";
+
+function focusExercise(heading: HTMLHeadingElement | null) {
+  heading?.focus();
+}
 
 function WorkoutLog({
   profile,
   initial,
   reload,
   coaching,
+  fancy,
 }: {
   profile: Profile;
   initial: Workout;
   reload: () => void;
   coaching?: string;
+  fancy: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const client = useQueryClient();
@@ -44,6 +59,7 @@ function WorkoutLog({
   const [edits, setEdits] = useState(0);
   const [saved, setSaved] = useState(0);
   const [picking, setPicking] = useState(false);
+  const [selectedId, setSelectedId] = useState<string>();
   const [timer, setTimer] = useState({
     value: initial.actual[0]?.rest_seconds ?? 90,
     key: 0,
@@ -61,6 +77,7 @@ function WorkoutLog({
       snapshot: WorkoutDraft;
       finish: boolean;
       edit: number;
+      exit?: boolean;
     }) =>
       saveWorkout(
         initial.id,
@@ -69,7 +86,7 @@ function WorkoutLog({
         finish,
         coaching ? id : undefined,
       ),
-    onSuccess: async (newRevision, { edit, finish }) => {
+    onSuccess: async (newRevision, { edit, finish, exit }) => {
       if (newRevision !== null) setRevision(newRevision);
       setSaved(edit);
       await Promise.all([
@@ -80,7 +97,7 @@ function WorkoutLog({
         client.invalidateQueries({ queryKey: ["workouts", id] }),
         client.invalidateQueries({ queryKey: ["reports", id] }),
       ]);
-      if (finish) void navigate("/workouts");
+      if (finish || exit) void navigate("/workouts");
     },
   });
   const { isPending, isError, mutate } = mutation;
@@ -139,59 +156,72 @@ function WorkoutLog({
       .join(" · ");
   }
 
-  return (
-    <section className="page-stack">
-      <header className="page-heading heading-actions">
-        <div>
-          <h1>{initial.title}</h1>
-          <p>
-            {t("training." + initial.status)} ·{" "}
-            {t("training.actualSets", { count: total })}
-          </p>
-        </div>
-        <Link
-          to={coaching ? "/my-trainees/" + coaching : "/workouts"}
-          className="button button-outline"
-        >
-          {t(coaching ? "coaching.traineeOverview" : "training.workouts")}
-        </Link>
-      </header>
-      <div className="panel form-stack">
-        <div className="form-grid">
-          <Field
-            label={t("training.workoutName")}
-            value={draft.title}
-            onChange={(event) => update({ title: event.target.value })}
-            maxLength={120}
-            required
-          />
-          <Field
-            type="date"
-            label={t("training.workoutDate")}
-            value={draft.workout_day}
-            onChange={(event) => update({ workout_day: event.target.value })}
-            required
-          />
-        </div>
+  const activeIndex = Math.max(
+    0,
+    draft.actual.findIndex((entry) => entry.id === selectedId),
+  );
+  const activeExercise = draft.actual[activeIndex];
+  const nextExercise = draft.actual[activeIndex + 1];
+  const resolved = (entry: Actual) =>
+    entry.sets.length > 0 &&
+    entry.sets.every((set) => set.status !== "pending");
+  const done = draft.actual.filter(resolved).length;
+  const setCount = draft.actual.reduce(
+    (sum, entry) => sum + entry.sets.length,
+    0,
+  );
+  const restTimer = initial.status === "active" && (
+    <RestTimer key={timer.key} initial={timer.value} fancy={fancy} />
+  );
+  const metadata = (
+    <div className="panel form-stack">
+      <div className="form-grid">
         <Field
-          label={t("nutrition.notes")}
-          value={draft.notes ?? ""}
-          onChange={(event) => update({ notes: event.target.value })}
-          maxLength={1000}
+          label={t("training.workoutName")}
+          value={draft.title}
+          onChange={(event) => update({ title: event.target.value })}
+          maxLength={120}
+          required
+        />
+        <Field
+          type="date"
+          label={t("training.workoutDate")}
+          value={draft.workout_day}
+          onChange={(event) => update({ workout_day: event.target.value })}
+          required
         />
       </div>
-      {initial.status === "active" && (
-        <RestTimer key={timer.key} initial={timer.value} />
-      )}
+      <Field
+        label={t("nutrition.notes")}
+        value={draft.notes ?? ""}
+        onChange={(event) => update({ notes: event.target.value })}
+        maxLength={1000}
+      />
+    </div>
+  );
+  const exercises = (
+    <>
       {draft.actual.map((entry) => {
+        if (fancy && entry.id !== activeExercise?.id) return null;
         const plan = initial.prescription.find((item) => item.id === entry.id);
         return (
           <article className="panel form-stack" key={entry.id}>
             <div className="heading-actions">
               <div>
-                <h2>{exerciseName(entry, i18n.language)}</h2>
+                <h2
+                  className={fancy ? "fancy-exercise-title" : undefined}
+                  ref={fancy && selectedId ? focusExercise : undefined}
+                  tabIndex={fancy ? -1 : undefined}
+                >
+                  {fancy && (
+                    <span className="fancy-training-symbol">
+                      <Dumbbell size={23} aria-hidden="true" />
+                    </span>
+                  )}
+                  {exerciseName(entry, i18n.language)}
+                </h2>
                 {plan?.notes && (
-                  <p className="muted">
+                  <p className={fancy ? "fancy-prescription-note" : "muted"}>
                     {t("training.prescribed")} · {plan.notes}
                   </p>
                 )}
@@ -331,19 +361,22 @@ function WorkoutLog({
           <ExercisePicker
             owner={id}
             onPick={(exercise) => {
+              const entryId = crypto.randomUUID();
               update({
                 actual: [
                   ...draft.actual,
                   {
                     ...exercise,
-                    id: crypto.randomUUID(),
+                    id: entryId,
                     exercise_id: exercise.id,
                     sets: [{ status: "pending", actual: {} }],
                   },
                 ],
               });
               setPicking(false);
+              if (fancy) setSelectedId(entryId);
             }}
+            fancy={fancy}
           />
         </div>
       )}
@@ -359,6 +392,151 @@ function WorkoutLog({
           </Button>
         </div>
       )}
+    </>
+  );
+
+  return (
+    <section
+      className={
+        fancy ? "page-stack fancy-workspace fancy-training" : "page-stack"
+      }
+    >
+      <header className="page-heading heading-actions">
+        <div className={fancy ? "fancy-title" : undefined}>
+          {fancy && (
+            <span>
+              <Dumbbell size={25} aria-hidden="true" />
+            </span>
+          )}
+          <div>
+            <h1>{fancy ? t("training.workoutInProgress") : initial.title}</h1>
+            <p>
+              {fancy ? draft.title : t("training." + initial.status)} ·{" "}
+              {t("training.actualSets", { count: total })}
+            </p>
+          </div>
+        </div>
+        {fancy ? (
+          <Button
+            variant="outline"
+            disabled={isPending || (dirty && (!valid || conflict))}
+            onClick={() =>
+              dirty
+                ? mutate({
+                    snapshot: draft,
+                    edit: edits,
+                    finish: false,
+                    exit: true,
+                  })
+                : void navigate("/workouts")
+            }
+          >
+            {t("training.exitWorkout")}
+          </Button>
+        ) : (
+          <Link
+            to={coaching ? "/my-trainees/" + coaching : "/workouts"}
+            className="button button-outline"
+          >
+            {t(coaching ? "coaching.traineeOverview" : "training.workouts")}
+          </Link>
+        )}
+      </header>
+      {fancy ? (
+        <>
+          <section className="panel fancy-workout-progress">
+            <div className="actions">
+              <span>
+                <Dumbbell size={20} aria-hidden="true" />
+                {t("training.programExercises", { count: draft.actual.length })}
+              </span>
+              <span>
+                <Layers size={20} aria-hidden="true" />
+                {t("training.plannedSetCount", { count: setCount })}
+              </span>
+            </div>
+            <div className="form-stack">
+              <div className="heading-actions">
+                <h2>{t("training.exerciseProgress")}</h2>
+                <span>
+                  {t("training.exercisesResolved", {
+                    done,
+                    total: draft.actual.length,
+                  })}
+                </span>
+              </div>
+              {draft.actual.length > 0 && (
+                <progress
+                  aria-label={t("training.exerciseProgress")}
+                  max={draft.actual.length}
+                  value={done}
+                />
+              )}
+            </div>
+          </section>
+          <div className="fancy-workout-grid">
+            <section className="panel form-stack fancy-workout-order">
+              <h2>{t("training.exercises")}</h2>
+              {!draft.actual.length && (
+                <p className="muted">{t("training.noExercises")}</p>
+              )}
+              <ol>
+                {draft.actual.map((entry, index) => (
+                  <li key={entry.id}>
+                    <Button
+                      variant="outline"
+                      aria-pressed={entry.id === activeExercise?.id}
+                      onClick={() => setSelectedId(entry.id)}
+                    >
+                      <span className="fancy-exercise-step" aria-hidden="true">
+                        {resolved(entry) ? (
+                          <Check size={16} />
+                        ) : (
+                          number(index + 1)
+                        )}
+                      </span>
+                      <span>
+                        {exerciseName(entry, i18n.language)}
+                        <small className="muted">
+                          {t("training.plannedSetCount", {
+                            count: entry.sets.length,
+                          })}
+                        </small>
+                      </span>
+                    </Button>
+                  </li>
+                ))}
+              </ol>
+            </section>
+            <div className="fancy-column">{exercises}</div>
+            <div className="fancy-column">
+              {restTimer}
+              {nextExercise && (
+                <section className="panel form-stack">
+                  <h2>{t("training.nextExercise")}</h2>
+                  <Button
+                    variant="outline"
+                    onClick={() => setSelectedId(nextExercise.id)}
+                  >
+                    <ArrowRight size={18} aria-hidden="true" />
+                    {exerciseName(nextExercise, i18n.language)}
+                  </Button>
+                </section>
+              )}
+            </div>
+          </div>
+          <details className="fancy-training-disclosure">
+            <summary>{t("training.workoutDetails")}</summary>
+            {metadata}
+          </details>
+        </>
+      ) : (
+        <>
+          {metadata}
+          {restTimer}
+          {exercises}
+        </>
+      )}
       {isError && (
         <Notice tone="error">
           {t(conflict ? "training.stale" : "common.error")}
@@ -366,6 +544,16 @@ function WorkoutLog({
       )}
       {mutation.isSuccess && !dirty && <Notice>{t("common.saved")}</Notice>}
       <div className="actions">
+        {fancy && (
+          <Button
+            variant="outline"
+            disabled={activeIndex === 0}
+            onClick={() => setSelectedId(draft.actual[activeIndex - 1]?.id)}
+          >
+            <ArrowLeft size={17} aria-hidden="true" />
+            {t("training.previousExercise")}
+          </Button>
+        )}
         {conflict ? (
           <Button variant="outline" onClick={reload}>
             {t("common.retry")}
@@ -399,9 +587,11 @@ function WorkoutLog({
 export function WorkoutPage({
   profile,
   coaching,
+  theme = "basic",
 }: {
   profile: Profile;
   coaching?: string;
+  theme?: AppearanceTheme;
 }) {
   const { id = "" } = useParams();
   const { t } = useTranslation();
@@ -433,6 +623,7 @@ export function WorkoutPage({
       initial={query.data}
       profile={profile}
       coaching={coaching}
+      fancy={theme === "fancy" && query.data.status === "active" && !coaching}
       reload={() => {
         void query.refetch().then(({ isSuccess }) => {
           if (isSuccess) setReloads(reloads + 1);

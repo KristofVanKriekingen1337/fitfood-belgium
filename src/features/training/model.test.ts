@@ -7,7 +7,6 @@ it("counts explicitly completed sets only, including completed extra sets", () =
     id: "exercise-row",
     exercise_id: "exercise",
     name_en: "Pull-ups",
-    name_nl: null,
     fields: ["reps"],
     rest_seconds: 90,
     sets: [

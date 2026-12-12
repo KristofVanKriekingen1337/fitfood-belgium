@@ -1,3 +1,5 @@
+import { useWorkoutExercises } from "./use-workout-exercises";
+import { ExerciseImage } from "./exercise-media";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -16,7 +18,7 @@ import { Button, Field, Notice, Select, Spinner } from "@/shared/ui";
 import { saveWorkout, workout } from "./api";
 import { ExercisePicker } from "./exercise-picker";
 import { MeasurementInputs } from "./measurement-inputs";
-import { completedSets, exerciseName, unitFor } from "./model";
+import { completedSets, unitFor } from "./model";
 import type {
   Actual,
   Measurement,
@@ -55,6 +57,10 @@ function WorkoutLog({
     title: initial.title,
     workout_day: initial.workout_day,
   });
+  const catalog = useWorkoutExercises(
+    id,
+    draft.actual.map((e) => e.exercise_id),
+  );
   const [revision, setRevision] = useState(initial.revision);
   const [edits, setEdits] = useState(0);
   const [saved, setSaved] = useState(0);
@@ -203,6 +209,7 @@ function WorkoutLog({
     <>
       {draft.actual.map((entry) => {
         if (fancy && entry.id !== activeExercise?.id) return null;
+        const current = catalog.data?.find((e) => e.id === entry.exercise_id);
         const plan = initial.prescription.find((item) => item.id === entry.id);
         return (
           <article className="panel form-stack" key={entry.id}>
@@ -213,13 +220,19 @@ function WorkoutLog({
                   ref={fancy && selectedId ? focusExercise : undefined}
                   tabIndex={fancy ? -1 : undefined}
                 >
-                  {fancy && (
-                    <span className="fancy-training-symbol">
-                      <Dumbbell size={23} aria-hidden="true" />
-                    </span>
-                  )}
-                  {exerciseName(entry, i18n.language)}
+                  <ExerciseImage exercise={current ?? entry} />
+                  {entry.name_en}
                 </h2>
+                {!!current?.instructions.length && (
+                  <details>
+                    <summary>{t("training.instructions")}</summary>
+                    <ol className="exercise-steps">
+                      {current.instructions.map((step, i) => (
+                        <li key={i}>{step}</li>
+                      ))}
+                    </ol>
+                  </details>
+                )}
                 {plan?.notes && (
                   <p className={fancy ? "fancy-prescription-note" : "muted"}>
                     {t("training.prescribed")} · {plan.notes}
@@ -366,7 +379,9 @@ function WorkoutLog({
                 actual: [
                   ...draft.actual,
                   {
-                    ...exercise,
+                    name_en: exercise.name_en,
+                    fields: exercise.fields,
+                    rest_seconds: exercise.rest_seconds,
                     id: entryId,
                     exercise_id: exercise.id,
                     sets: [{ status: "pending", actual: {} }],
@@ -496,7 +511,7 @@ function WorkoutLog({
                         )}
                       </span>
                       <span>
-                        {exerciseName(entry, i18n.language)}
+                        {entry.name_en}
                         <small className="muted">
                           {t("training.plannedSetCount", {
                             count: entry.sets.length,
@@ -519,7 +534,7 @@ function WorkoutLog({
                     onClick={() => setSelectedId(nextExercise.id)}
                   >
                     <ArrowRight size={18} aria-hidden="true" />
-                    {exerciseName(nextExercise, i18n.language)}
+                    {nextExercise.name_en}
                   </Button>
                 </section>
               )}

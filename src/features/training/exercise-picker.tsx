@@ -1,10 +1,12 @@
+import { CatalogControls } from "./catalog-controls";
+import { ExerciseImage, Favorite } from "./exercise-media";
 import { useQuery } from "@tanstack/react-query";
-import { CirclePlus, Dumbbell } from "lucide-react";
+import { CirclePlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Field, Notice, Spinner } from "@/shared/ui";
-import { listExercises } from "./api";
-import { exerciseName } from "./model";
+import { searchExercises } from "./api";
+
 import type { Exercise } from "./model";
 
 export function ExercisePicker({
@@ -20,7 +22,8 @@ export function ExercisePicker({
   fancy?: boolean;
   disabled?: boolean;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const [filters, setFilters] = useState<Record<string, string>>({});
   const [text, setText] = useState("");
   const [term, setTerm] = useState("");
   const [offset, setOffset] = useState(0);
@@ -32,8 +35,16 @@ export function ExercisePicker({
     return () => window.clearTimeout(timer);
   }, [text]);
   const query = useQuery({
-    queryKey: [...queryScope, "exercises", owner, term, offset],
-    queryFn: () => listExercises(owner, term, offset),
+    queryKey: [
+      ...queryScope,
+      "exercises",
+      owner,
+      "picker",
+      term,
+      offset,
+      filters,
+    ],
+    queryFn: () => searchExercises(owner, term, offset, filters),
   });
   return (
     <div className="form-stack">
@@ -42,6 +53,18 @@ export function ExercisePicker({
         label={t("training.search")}
         value={text}
         onChange={(event) => setText(event.target.value)}
+      />
+      <CatalogControls
+        filters={filters}
+        update={(k, v) => {
+          setOffset(0);
+          setFilters({ ...filters, [k]: v });
+        }}
+        clear={() => {
+          setFilters({});
+          setText("");
+          setOffset(0);
+        }}
       />
       {query.isPending && <Spinner />}
       {query.isError && (
@@ -52,12 +75,12 @@ export function ExercisePicker({
           </Button>
         </div>
       )}
-      {query.isSuccess && !query.data.length && (
+      {query.isSuccess && !query.data.items.length && (
         <p className="muted">{t("training.noExercises")}</p>
       )}
-      {!!query.data?.length && (
+      {!!query.data?.items.length && (
         <ul className={fancy ? "fancy-catalog-list" : "choice-list"}>
-          {query.data.map((exercise) => (
+          {query.data.items.map((exercise) => (
             <li key={exercise.id}>
               <Button
                 variant="outline"
@@ -65,22 +88,19 @@ export function ExercisePicker({
                 aria-label={
                   fancy
                     ? t("training.addNamedExercise", {
-                        name: exerciseName(exercise, i18n.language),
+                        name: exercise.name_en,
                       })
                     : undefined
                 }
                 onClick={() => onPick(exercise)}
               >
-                {fancy && (
-                  <span className="fancy-training-symbol">
-                    <Dumbbell size={17} aria-hidden="true" />
-                  </span>
-                )}
+                <ExerciseImage exercise={exercise} />
                 <span>
-                  {exerciseName(exercise, i18n.language)}
+                  {exercise.name_en}
                   {fancy && (
                     <small className="muted">
                       {[
+                        ...(exercise.primary_muscles ?? []),
                         ...(exercise.muscle_groups ?? []),
                         ...(exercise.equipment ?? []),
                       ].join(" · ") || exercise.category}
@@ -95,11 +115,12 @@ export function ExercisePicker({
                   />
                 )}
               </Button>
+              <Favorite exercise={exercise} />
             </li>
           ))}
         </ul>
       )}
-      {query.isSuccess && (offset > 0 || query.data.length === 24) && (
+      {query.isSuccess && (offset > 0 || query.data.total > offset + 24) && (
         <div className="actions">
           <Button
             variant="outline"
@@ -110,7 +131,7 @@ export function ExercisePicker({
           </Button>
           <Button
             variant="outline"
-            disabled={query.data.length !== 24 || offset >= 10000}
+            disabled={query.data.total <= offset + 24}
             onClick={() => setOffset(offset + 24)}
           >
             {t("common.next")}

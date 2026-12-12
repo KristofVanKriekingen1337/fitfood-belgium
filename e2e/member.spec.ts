@@ -979,13 +979,12 @@ test.describe("exercise catalog permissions", () => {
       id: "45000000-0000-4000-8000-000000000081",
       owner_id: member,
       name_en: "Personal squat",
-      name_nl: "Persoonlijke squat",
       category: "strength",
       fields: ["reps"],
       rest_seconds: 90,
       muscle_groups: [],
       equipment: [],
-      instructions: "Keep your balance.",
+      instructions: ["Keep your balance."],
       archived_at: null,
       created_at: "2026-01-01T00:00:00Z",
     };
@@ -998,22 +997,15 @@ test.describe("exercise catalog permissions", () => {
     await page.goto("./#/exercises");
   });
 
-  test("lets trainees browse legacy exercises and shows who can add missing ones", async ({
-    page,
-  }) => {
-    await expect(
-      page.getByText(
-        "If an exercise is missing, ask a trainer or administrator to add it.",
-      ),
-    ).toBeVisible();
-    const exercise = page.getByRole("button", { name: "Personal squat" });
+  test("lets members manage their personal exercises", async ({ page }) => {
+    const exercise = page.getByRole("link", { name: /Personal squat/ });
     await exercise.focus();
     await page.keyboard.press("Enter");
     await expect(page.getByText("Keep your balance.")).toBeVisible();
-    for (const name of ["Create exercise", "Edit", "Archive"]) {
-      await expect(page.getByRole("button", { name, exact: true })).toHaveCount(
-        0,
-      );
+    for (const name of ["Edit", "Archive"]) {
+      await expect(
+        page.getByRole("button", { name, exact: true }),
+      ).toBeVisible();
     }
     const result = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
@@ -1021,17 +1013,79 @@ test.describe("exercise catalog permissions", () => {
     expect(result.violations).toEqual([]);
   });
 
+  test("combines filters and clears the results view", async ({ page }) => {
+    await page.getByText("Filters and sorting").click();
+    await page.getByLabel("Difficulty").selectOption("expert");
+    await page.getByLabel("Primary muscles").selectOption("chest");
+    await page.getByLabel("Sort by").selectOption("desc");
+    await expect(page).toHaveURL(
+      /level=expert.*primary_muscles=chest.*sort=desc/,
+    );
+    await page.getByRole("button", { name: "List", exact: true }).click();
+    await expect(
+      page.getByRole("button", { name: "Grid", exact: true }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Clear filters" }).click();
+    await expect(page).toHaveURL(/#\/exercises$/);
+  });
+  test("opens and enlarges the ordered static gallery", async ({ page }) => {
+    const headers = {
+      "access-control-allow-origin": "*",
+      "access-control-allow-headers": "*",
+      "access-control-allow-methods": "POST,GET,OPTIONS",
+    };
+    await page.route("**/storage/v1/object/sign/**", (route) =>
+      route.fulfill({
+        headers,
+        json: {
+          signedURL: "/object/sign/exercise-images/test.jpg?token=fixture",
+        },
+      }),
+    );
+    await page.route("**/storage/v1/object/sign/**?token=fixture", (route) =>
+      route.fulfill({
+        headers,
+        contentType: "image/png",
+        body: Buffer.from(
+          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+          "base64",
+        ),
+      }),
+    );
+    await page.route("**/rest/v1/exercises?**", (route) =>
+      route.fulfill({
+        headers,
+        json: [
+          {
+            id: "45000000-0000-4000-8000-000000000081",
+            owner_id: member,
+            name_en: "Personal squat",
+            category: "strength",
+            images: ["Squat/0.jpg", "Squat/1.jpg"],
+            muscle_groups: [],
+            equipment: [],
+            fields: ["reps"],
+            instructions: [],
+            rest_seconds: 90,
+          },
+        ],
+      }),
+    );
+    await page.getByRole("link", { name: /Personal squat/ }).click();
+    await expect(page.getByAltText("Personal squat · 1").first()).toBeVisible();
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+    await expect(page.getByAltText("Personal squat · 2").first()).toBeVisible();
+    await page.getByRole("button", { name: "Enlarge image" }).click();
+    await expect(page.getByRole("dialog").getByRole("img")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("video")).toHaveCount(0);
+  });
   test.describe("Dutch trainee", () => {
     test.use({ language: "nl" });
 
-    test("shows the missing exercise guidance in Dutch", async ({ page }) => {
+    test("keeps exercise content English in Dutch", async ({ page }) => {
       await expect(
-        page.getByText(
-          "Ontbreekt er een oefening? Vraag een trainer of beheerder om ze toe te voegen.",
-        ),
-      ).toBeVisible();
-      await expect(
-        page.getByRole("button", { name: "Persoonlijke squat" }),
+        page.getByRole("link", { name: /Personal squat/ }),
       ).toBeVisible();
     });
   });
@@ -1046,7 +1100,7 @@ test.describe("exercise catalog permissions", () => {
           page.getByRole("checkbox", { name: "Add to the global catalog" }),
         ).toBeVisible();
         await page.getByRole("button", { name: "Cancel", exact: true }).click();
-        await page.getByRole("button", { name: "Personal squat" }).click();
+        await page.getByRole("link", { name: /Personal squat/ }).click();
         await page.getByRole("button", { name: "Edit", exact: true }).click();
         await expect(
           page.getByRole("heading", { name: "Edit exercise" }),
@@ -1094,13 +1148,12 @@ test.describe("Fancy exercise catalog", () => {
       id: "45000000-0000-4000-8000-000000000280",
       owner_id: null,
       name_en: "Pull-up",
-      name_nl: "Optrekken",
       category: "calisthenics",
       fields: ["reps"],
       rest_seconds: 90,
       muscle_groups: ["back", "biceps"],
       equipment: ["pullup-bar"],
-      instructions: "Grip the bar.\nPull up in a controlled motion.",
+      instructions: ["Grip the bar.\nPull up in a controlled motion."],
       archived_at: null,
       created_at: "2026-03-05T12:00:00Z",
     };
@@ -1108,7 +1161,7 @@ test.describe("Fancy exercise catalog", () => {
       ...pullUp,
       id: "45000000-0000-4000-8000-000000000281",
       name_en: "Assisted pull-up",
-      instructions: null,
+      instructions: [],
       equipment: ["machine"],
     };
     const unavailable = "45000000-0000-4000-8000-000000000282";
@@ -1178,8 +1231,8 @@ test.describe("Fancy exercise catalog", () => {
       page.getByRole("heading", { name: "Assisted pull-up", level: 1 }),
     ).toBeVisible();
     await expect(
-      page.getByText("No instructions have been added."),
-    ).toBeVisible();
+      page.getByRole("heading", { name: "Instructions" }),
+    ).toHaveCount(0);
     await page.reload();
     await expect(
       page.getByRole("heading", { name: "Assisted pull-up", level: 1 }),
@@ -2333,11 +2386,10 @@ async function exerciseTraining(page: Page, theme: "basic" | "fancy") {
       id: `45000000-0000-4000-8000-00000000025${index}`,
       owner_id: null,
       name_en,
-      name_nl: null,
       category: "strength",
       muscle_groups: ["Back"],
       equipment: [],
-      instructions: null,
+      instructions: [],
       fields: ["reps"],
       rest_seconds: 90,
       archived_at: null,
@@ -2416,7 +2468,6 @@ async function exerciseTraining(page: Page, theme: "basic" | "fancy") {
             (plan, index) => ({
               ...plan,
               name_en: exercises[index]?.name_en ?? "",
-              name_nl: null,
               fields: exercises[index]?.fields ?? [],
             }),
           );
@@ -2508,8 +2559,8 @@ async function exerciseTraining(page: Page, theme: "basic" | "fancy") {
   const pullUp = page
     .getByRole("article")
     .filter({ has: page.getByRole("heading", { name: "Assisted pull-up" }) });
-  await pullUp.getByLabel("Repetitions").fill("8");
-  await pullUp.getByLabel("Repetitions").press("Tab");
+  await pullUp.getByRole("textbox", { name: "Repetitions" }).fill("8");
+  await pullUp.getByRole("textbox", { name: "Repetitions" }).press("Tab");
   await page
     .getByRole("button", { name: fancy ? "Save program" : "Save changes" })
     .click();

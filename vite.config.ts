@@ -30,7 +30,10 @@ export default defineConfig(({ mode }) => {
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self'",
-    "img-src 'self' data:",
+    "img-src 'self' data:" +
+      (service
+        ? " " + service + "/storage/v1/object/sign/exercise-images/"
+        : ""),
     "media-src 'self' blob:",
     "connect-src 'self'" + (service ? " " + service : ""),
     "object-src 'none'",

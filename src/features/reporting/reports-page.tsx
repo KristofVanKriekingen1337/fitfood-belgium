@@ -7,7 +7,7 @@ import type { Profile } from "@/features/account/api";
 import { nutrientKeys } from "@/features/food/model";
 import { localDay, moveDay } from "@/features/nutrition/model";
 import { ExercisePicker } from "@/features/training/exercise-picker";
-import { exerciseName, unitFor } from "@/features/training/model";
+import { unitFor } from "@/features/training/model";
 import type { Exercise, Measurement } from "@/features/training/model";
 import { Button, Field, Notice, Select, Spinner } from "@/shared/ui";
 import { nutritionDays, personalBest, trainingDays } from "./api";
@@ -225,7 +225,7 @@ export function ReportsPage({
         <>
           {exercise ? (
             <div className="heading-actions">
-              <h2>{exerciseName(exercise, i18n.language)}</h2>
+              <h2>{exercise.name_en}</h2>
               <Button
                 variant="outline"
                 onClick={() => {

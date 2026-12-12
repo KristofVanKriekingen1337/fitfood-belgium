@@ -1,3 +1,5 @@
+import { measurements } from "./model";
+import { ExerciseImage } from "./exercise-media";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   ChevronDown,
@@ -9,10 +11,10 @@ import {
 import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Field, Notice, Select } from "@/shared/ui";
-import { listExercises, saveProgram } from "./api";
+import { exerciseRecords, saveProgram } from "./api";
 import { ExercisePicker } from "./exercise-picker";
 import { MeasurementInputs } from "./measurement-inputs";
-import { exerciseName } from "./model";
+
 import type { Exercise, PlanExercise, Program, Template } from "./model";
 import { SortablePlan, SortablePlanItem } from "./sortable-plan";
 
@@ -55,7 +57,7 @@ export function ProgramEditor({
   onSaved: () => Promise<void>;
   onClose: () => void;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [templates, setTemplates] = useState<Template[]>(
     () => current?.templates ?? [blankTemplate()],
   );
@@ -74,7 +76,7 @@ export function ProgramEditor({
   ].sort();
   const query = useQuery({
     queryKey: ["exercises", id, "program", ids],
-    queryFn: () => listExercises(id, "", 0, ids),
+    queryFn: () => exerciseRecords(id, ids),
     enabled: ids.length > 0,
   });
   const mutation = useMutation({
@@ -119,6 +121,7 @@ export function ProgramEditor({
         {
           id: crypto.randomUUID(),
           exercise_id: exercise.id,
+          fields: exercise.fields,
           sets: [{}],
           rest_seconds: exercise.rest_seconds,
           notes: "",
@@ -367,6 +370,7 @@ export function ProgramEditor({
                   const exercise = query.data?.find(
                     (item) => item.id === entry.exercise_id,
                   );
+                  const tracked = entry.fields ?? exercise?.fields ?? [];
                   const setFields = entry.sets.map((set, setIndex) => (
                     <fieldset className="planner-set" key={setIndex}>
                       <legend>
@@ -374,7 +378,7 @@ export function ProgramEditor({
                       </legend>
                       <MeasurementInputs
                         values={set}
-                        fields={exercise?.fields ?? []}
+                        fields={tracked}
                         imperial={imperial}
                         onUpdate={(values) =>
                           updateExercise(template, entry.id, {
@@ -396,11 +400,11 @@ export function ProgramEditor({
                                 fancy ? "fancy-exercise-title" : undefined
                               }
                             >
-                              {fancy && (
-                                <Dumbbell size={20} aria-hidden="true" />
+                              {exercise && (
+                                <ExerciseImage exercise={exercise} />
                               )}
                               {exercise
-                                ? exerciseName(exercise, i18n.language)
+                                ? exercise.name_en
                                 : t(
                                     query.isPending
                                       ? "common.loading"
@@ -484,6 +488,34 @@ export function ProgramEditor({
                               }
                             />
                           </div>
+                          <details>
+                            <summary>{t("training.fields")}</summary>
+                            <div className="measure-grid">
+                              {measurements.map((f) => (
+                                <label key={f} className="check-label">
+                                  <input
+                                    type="checkbox"
+                                    checked={tracked.includes(f)}
+                                    disabled={
+                                      tracked.includes(f) &&
+                                      (tracked.length === 1 ||
+                                        entry.sets.some(
+                                          (set) => set[f] !== undefined,
+                                        ))
+                                    }
+                                    onChange={(event) =>
+                                      updateExercise(template, entry.id, {
+                                        fields: event.target.checked
+                                          ? [...tracked, f]
+                                          : tracked.filter((v) => v !== f),
+                                      })
+                                    }
+                                  />
+                                  {t("training." + f)}
+                                </label>
+                              ))}
+                            </div>
+                          </details>
                           {setFields}
                           <div className="actions">
                             <Button
@@ -527,8 +559,9 @@ export function ProgramEditor({
                     }
                     onClick={() => addExercise(template, suggestedExercise)}
                   >
+                    <ExerciseImage exercise={suggestedExercise} />
                     {t("training.addSuggestedExercise", {
-                      name: exerciseName(suggestedExercise, i18n.language),
+                      name: suggestedExercise.name_en,
                     })}
                   </Button>
                 </div>

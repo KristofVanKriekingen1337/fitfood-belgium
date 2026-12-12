@@ -1,3 +1,7 @@
+import { z } from "zod";
+
+export const exerciseIdSchema = z.guid();
+
 export const measurements = [
   "reps",
   "weight",

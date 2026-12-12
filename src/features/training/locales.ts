@@ -1,6 +1,17 @@
 export const trainingEn = {
   exercises: "Exercises",
   exercisesText: "Browse the exercise catalog.",
+  fancyExercisesText:
+    "Find exercises and see how to track them in your workouts.",
+  backToExercises: "Back to exercises",
+  exerciseUnavailable: "This exercise is unavailable.",
+  targetMuscles: "Target muscles",
+  exerciseSetup: "Workout setup",
+  relatedExercises: "More in this category",
+  noExerciseInstructions: "No instructions have been added.",
+  addExerciseToProgram: "Add to program",
+  chooseProgramForExercise: "Create or edit a program to add {{name}}.",
+  addSuggestedExercise: "Add suggested exercise · {{name}}",
   missingExercise:
     "If an exercise is missing, ask a trainer or administrator to add it.",
   customExercise: "Create exercise",
@@ -119,6 +130,18 @@ export const trainingEn = {
 export const trainingNl: typeof trainingEn = {
   exercises: "Oefeningen",
   exercisesText: "Bekijk de oefeningencatalogus.",
+  fancyExercisesText:
+    "Vind oefeningen en bekijk hoe je ze in je trainingen bijhoudt.",
+  backToExercises: "Terug naar oefeningen",
+  exerciseUnavailable: "Deze oefening is niet beschikbaar.",
+  targetMuscles: "Getrainde spieren",
+  exerciseSetup: "Trainingsinstellingen",
+  relatedExercises: "Meer in deze categorie",
+  noExerciseInstructions: "Er zijn nog geen instructies toegevoegd.",
+  addExerciseToProgram: "Toevoegen aan programma",
+  chooseProgramForExercise:
+    "Maak of bewerk een programma om {{name}} toe te voegen.",
+  addSuggestedExercise: "Voorgestelde oefening toevoegen · {{name}}",
   missingExercise:
     "Ontbreekt er een oefening? Vraag een trainer of beheerder om ze toe te voegen.",
   customExercise: "Oefening aanmaken",

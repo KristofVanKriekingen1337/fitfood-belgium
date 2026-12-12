@@ -2,13 +2,20 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Dumbbell, Play, Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import type { Profile } from "@/features/account/api";
 import type { AppearanceTheme } from "@/shared/appearance-theme";
 import { Button, Notice, Spinner } from "@/shared/ui";
-import { programs, removeProgram, saveProgram, startWorkout } from "./api";
+import {
+  catalogExercise,
+  programs,
+  removeProgram,
+  saveProgram,
+  startWorkout,
+} from "./api";
 import { FancyProgramOverview } from "./fancy-program-overview";
 import type { Program } from "./model";
+import { exerciseIdSchema, exerciseName } from "./model";
 import { ProgramEditor } from "./program-editor";
 import "./fancy-training.css";
 
@@ -23,9 +30,10 @@ export function ProgramsPage({
   profile: Profile;
   theme: AppearanceTheme;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const client = useQueryClient();
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
   const [offset, setOffset] = useState(0);
   const [archived, setArchived] = useState(false);
   const [editor, setEditor] = useState<"new" | Program>();
@@ -34,6 +42,13 @@ export function ProgramsPage({
   const id = profile.user_id;
   const fancy = theme === "fancy";
   const key = ["programs", id];
+  const requestedExercise = params.get("exercise");
+  const exerciseId = exerciseIdSchema.safeParse(requestedExercise);
+  const exercise = useQuery({
+    queryKey: ["exercises", id, "detail", requestedExercise],
+    queryFn: () => catalogExercise(id, exerciseId.data ?? ""),
+    enabled: exerciseId.success,
+  });
   const list = useQuery({
     queryKey: [...key, archived, offset],
     queryFn: () => programs(id, archived, offset),
@@ -68,13 +83,41 @@ export function ProgramsPage({
       id={id}
       imperial={profile.units === "imperial"}
       current={editor === "new" ? undefined : editor}
+      suggestedExercise={exercise.data ?? undefined}
       fancy={fancy}
-      onSaved={refresh}
+      onSaved={async () => {
+        await refresh();
+        if (requestedExercise) {
+          const next = new URLSearchParams(params);
+          next.delete("exercise");
+          setParams(next, { replace: true });
+        }
+      }}
       onClose={() => setEditor(undefined)}
     />
   );
   const overview = (
     <>
+      {exercise.data && (
+        <Notice>
+          {t("training.chooseProgramForExercise", {
+            name: exerciseName(exercise.data, i18n.language),
+          })}
+        </Notice>
+      )}
+      {requestedExercise &&
+        (!exerciseId.success || (exercise.isSuccess && !exercise.data)) && (
+          <Notice>{t("training.exerciseUnavailable")}</Notice>
+        )}
+      {exerciseId.success && exercise.isPending && <Spinner />}
+      {exerciseId.success && exercise.isError && (
+        <div className="actions">
+          <Notice tone="error">{t("common.error")}</Notice>
+          <Button variant="outline" onClick={() => void exercise.refetch()}>
+            {t("common.retry")}
+          </Button>
+        </div>
+      )}
       <div className="actions">
         <Button
           variant="outline"

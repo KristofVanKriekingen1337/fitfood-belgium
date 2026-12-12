@@ -1,16 +1,20 @@
 import { backend, result } from "@/shared/backend";
 import type { ExerciseInput, Template, WorkoutDraft } from "./model";
 
+function exerciseCatalog(owner: string) {
+  return backend()
+    .from("exercises")
+    .select("*")
+    .or("owner_id.is.null,owner_id.eq." + owner);
+}
+
 export async function listExercises(
   owner: string,
   term = "",
   offset = 0,
   ids: string[] = [],
 ) {
-  let query = backend()
-    .from("exercises")
-    .select("*")
-    .or("owner_id.is.null,owner_id.eq." + owner);
+  let query = exerciseCatalog(owner);
   if (ids.length > 0) query = query.in("id", ids);
   else {
     query = query.is("archived_at", null);
@@ -35,6 +39,30 @@ export async function listExercises(
         .order("name_en")
         .order("id")
         .range(offset, offset + (ids.length ? 999 : 23)),
+    )) ?? []
+  );
+}
+
+export function catalogExercise(owner: string, id: string) {
+  return result(
+    exerciseCatalog(owner).eq("id", id).is("archived_at", null).maybeSingle(),
+  );
+}
+
+export async function relatedCatalogExercises(
+  owner: string,
+  id: string,
+  category: string,
+) {
+  return (
+    (await result(
+      exerciseCatalog(owner)
+        .eq("category", category)
+        .neq("id", id)
+        .is("archived_at", null)
+        .order("name_en")
+        .order("id")
+        .limit(3),
     )) ?? []
   );
 }

@@ -42,6 +42,7 @@ export function ProgramEditor({
   id,
   current,
   imperial,
+  suggestedExercise,
   fancy = false,
   onSaved,
   onClose,
@@ -49,6 +50,7 @@ export function ProgramEditor({
   id: string;
   current?: Program;
   imperial: boolean;
+  suggestedExercise?: Exercise;
   fancy?: boolean;
   onSaved: () => Promise<void>;
   onClose: () => void;
@@ -516,6 +518,21 @@ export function ProgramEditor({
                   );
                 })}
               </SortablePlan>
+              {suggestedExercise && (
+                <div>
+                  <Button
+                    variant="outline"
+                    disabled={
+                      template.exercises.length >= 40 || mutation.isPending
+                    }
+                    onClick={() => addExercise(template, suggestedExercise)}
+                  >
+                    {t("training.addSuggestedExercise", {
+                      name: exerciseName(suggestedExercise, i18n.language),
+                    })}
+                  </Button>
+                </div>
+              )}
               {!fancy && picking === template.id && (
                 <ExercisePicker
                   owner={id}

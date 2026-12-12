@@ -1274,6 +1274,8 @@ Habit streaks must respect the user's timezone.
 
 Create an extensive, searchable exercise database.
 
+Fancy Theme gives the exercise catalog a searchable, paginated card view and a linkable detail page. The detail page shows recorded instructions, muscle groups, equipment, rest duration and tracking fields. Members can open the program builder with the exercise ready to add to a workout template.
+
 Seed the database with a curated and expandable exercise catalog.
 
 Include exercises from:

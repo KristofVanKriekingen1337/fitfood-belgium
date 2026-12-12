@@ -241,11 +241,12 @@ function SignedIn({
             element={<HabitsPage profile={profile.data} theme={theme} />}
           />
           <Route
-            path="exercises"
+            path="exercises/:exerciseId?"
             element={
               <ExercisesPage
                 id={id}
                 canManage={account.data.admin || account.data.trainer}
+                theme={theme}
               />
             }
           />

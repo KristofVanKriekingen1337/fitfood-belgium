@@ -1,0 +1,62 @@
+.fancy-exercise-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 0.8rem;
+}
+
+.fancy-exercise-grid li {
+  min-width: 0;
+}
+
+.fancy-exercises .fancy-exercise-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.65rem;
+  height: 100%;
+  min-height: 4.65rem;
+  overflow-wrap: anywhere;
+}
+
+.fancy-exercise-card:hover {
+  border-color: #83d745;
+}
+
+.fancy-exercise-card .fancy-icon {
+  width: 2.45rem;
+  aspect-ratio: 1;
+  color: #b6f285;
+  background: #27392b;
+}
+
+.fancy-exercise-card small {
+  display: block;
+}
+
+.fancy-exercise-back {
+  justify-self: start;
+  padding-inline: 0.55rem;
+}
+
+.fancy-exercise-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.fancy-exercise-tags li {
+  max-width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.22rem 0.65rem;
+  background: var(--secondary);
+  overflow-wrap: anywhere;
+}
+
+.fancy-exercise-instructions {
+  white-space: pre-wrap;
+}
+
+.fancy-exercises .inline-icon {
+  color: #b6f285;
+}

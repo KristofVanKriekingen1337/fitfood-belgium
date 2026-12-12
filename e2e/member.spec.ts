@@ -1059,6 +1059,151 @@ test.describe("exercise catalog permissions", () => {
       });
     });
   }
+
+  test.describe("Fancy trainer", () => {
+    test.use({ trainer: true, diaryTheme: "fancy" });
+
+    test("keeps trainer actions on the themed exercise detail", async ({
+      page,
+    }) => {
+      await page.getByRole("link", { name: /Personal squat/ }).click();
+      await expect(
+        page.getByRole("heading", { name: "Personal squat", level: 1 }),
+      ).toBeVisible();
+      await page.getByRole("button", { name: "Edit", exact: true }).click();
+      await expect(
+        page.getByRole("heading", { name: "Edit exercise" }),
+      ).toBeFocused();
+      await expect(page.getByLabel("Exercise name")).toHaveValue(
+        "Personal squat",
+      );
+      await page.getByRole("button", { name: "Cancel", exact: true }).click();
+      await page.getByRole("button", { name: "Archive", exact: true }).click();
+      await expect(page.getByText("Archive this item?")).toBeVisible();
+    });
+  });
+});
+
+test.describe("Fancy exercise catalog", () => {
+  test.use({ diaryTheme: "fancy" });
+
+  test("opens shareable exercise details and passes an exercise to the program builder", async ({
+    page,
+  }) => {
+    const pullUp: Exercise = {
+      id: "45000000-0000-4000-8000-000000000280",
+      owner_id: null,
+      name_en: "Pull-up",
+      name_nl: "Optrekken",
+      category: "calisthenics",
+      fields: ["reps"],
+      rest_seconds: 90,
+      muscle_groups: ["back", "biceps"],
+      equipment: ["pullup-bar"],
+      instructions: "Grip the bar.\nPull up in a controlled motion.",
+      archived_at: null,
+      created_at: "2026-03-05T12:00:00Z",
+    };
+    const assisted = {
+      ...pullUp,
+      id: "45000000-0000-4000-8000-000000000281",
+      name_en: "Assisted pull-up",
+      instructions: null,
+      equipment: ["machine"],
+    };
+    const unavailable = "45000000-0000-4000-8000-000000000282";
+    await page.route("**/rest/v1/exercises?**", async (route) => {
+      const { searchParams } = new URL(route.request().url());
+      const requested = searchParams.get("id");
+      const headers = { "access-control-allow-origin": "*" };
+      if (requested?.startsWith("eq.")) {
+        expect(searchParams.get("archived_at")).toBe("is.null");
+        return route.fulfill({
+          headers,
+          json: [pullUp, assisted].filter(
+            (exercise) => requested === "eq." + exercise.id,
+          ),
+        });
+      }
+      if (requested?.startsWith("neq.")) {
+        expect(searchParams.get("category")).toBe("eq.calisthenics");
+        return route.fulfill({
+          headers,
+          json: [pullUp, assisted].filter(
+            (exercise) => requested !== "neq." + exercise.id,
+          ),
+        });
+      }
+      return route.fulfill({ headers, json: [pullUp, assisted] });
+    });
+    await page.goto("./#/exercises");
+    const search = page.getByLabel("Search exercises");
+    await expect(page.locator("html")).toHaveCSS(
+      "background-image",
+      /radial-gradient/,
+    );
+    await search.fill("pull");
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(page).toHaveURL(/#\/exercises\?q=pull$/);
+    await page.getByRole("link", { name: /^Pull-up/ }).click();
+    await expect(
+      page.getByRole("heading", { name: "Pull-up", level: 1 }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Target muscles" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Equipment" }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("Pull up in a controlled motion.", { exact: false }),
+    ).toBeVisible();
+    await expect(page.getByText("Repetitions", { exact: true })).toBeVisible();
+    for (const name of ["Edit", "Archive"]) {
+      await expect(page.getByRole("button", { name, exact: true })).toHaveCount(
+        0,
+      );
+    }
+    expect(
+      await page
+        .locator("body")
+        .evaluate((body) => body.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+    const accessibility = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+      .analyze();
+    expect(accessibility.violations).toEqual([]);
+    await page.getByRole("link", { name: /^Assisted pull-up/ }).click();
+    await expect(
+      page.getByRole("heading", { name: "Assisted pull-up", level: 1 }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("No instructions have been added."),
+    ).toBeVisible();
+    await page.reload();
+    await expect(
+      page.getByRole("heading", { name: "Assisted pull-up", level: 1 }),
+    ).toBeVisible();
+    await page.getByRole("link", { name: "Back to exercises" }).click();
+    await expect(search).toHaveValue("pull");
+    await page.getByRole("link", { name: /^Pull-up/ }).click();
+    await page.getByRole("link", { name: "Add to program" }).click();
+    await expect(
+      page.getByText("Create or edit a program to add Pull-up."),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Create program" }).click();
+    await page
+      .getByRole("button", { name: "Add suggested exercise · Pull-up" })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: "Pull-up", exact: true }),
+    ).toBeVisible();
+    await page.goto("./#/exercises/" + unavailable);
+    await expect(page.getByText("This exercise is unavailable.")).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Back to exercises" }),
+    ).toBeVisible();
+  });
 });
 
 test("saves and restores optional menu links from Profile", async ({

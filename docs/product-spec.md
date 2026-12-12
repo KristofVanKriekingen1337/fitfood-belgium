@@ -376,7 +376,7 @@ Store canonical measurements internally using metric units and convert them for 
 
 User-generated content does not require automatic translation.
 
-Provide English and Dutch names for seeded foods and exercises where reliable translations are available.
+Provide English and Dutch names for seeded foods where reliable translations are available.
 
 ---
 
@@ -1274,7 +1274,7 @@ Habit streaks must respect the user's timezone.
 
 Create an extensive, searchable exercise database.
 
-Fancy Theme gives the exercise catalog a searchable, paginated card view and a linkable detail page. The detail page shows recorded instructions, muscle groups, equipment, rest duration and tracking fields. Members can open the program builder with the exercise ready to add to a workout template.
+Both themes offer a searchable, paginated [Exercise Library](exercise-library.md) with favorites, grid and list views, English content and localized controls. Details show available ordered steps, approved static images, muscle labels, equipment, rest duration and tracking fields. Members can open the program builder with an exercise ready to add.
 
 Seed the database with a curated and expandable exercise catalog.
 
@@ -1377,12 +1377,9 @@ Do not claim that the exercise database contains every exercise in existence.
 
 ### Exercise properties
 
-Each exercise contains:
+Each exercise contains these properties where available.
 
-- Name.
-- Optional Dutch name.
-- Optional English name.
-- Alternative names.
+- One English name.
 - Categories.
 - Primary muscle groups.
 - Secondary muscle groups.
@@ -1461,7 +1458,7 @@ Administrators and approved trainers can manage global exercises.
 
 ## 27. Custom exercises
 
-Active trainers and administrators can create, edit and archive their own private exercises and global catalog exercises. Trainees can browse and use global exercises and their existing private exercises. The Exercises page directs trainees to ask a trainer or administrator to add missing exercises.
+Active members can create, edit and archive their own exercises. Active trainers and administrators also manage the global catalog. Protect active program references when archiving.
 
 Custom exercises must not automatically become available to the global community.
 
@@ -1525,7 +1522,7 @@ Supported measurement types include:
 | Wall balls | Repetitions, weight |
 | Resistance band exercise | Repetitions, band |
 
-Trainers and administrators must be able to select applicable measurement fields when managing custom exercises.
+Exercise owners can choose tracking presets and individual fields. Programs can override tracking fields without modifying the catalog.
 
 The workout interface must dynamically display the appropriate fields.
 

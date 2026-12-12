@@ -15,7 +15,7 @@ import {
 } from "./api";
 import { FancyProgramOverview } from "./fancy-program-overview";
 import type { Program } from "./model";
-import { exerciseIdSchema, exerciseName } from "./model";
+import { exerciseIdSchema } from "./model";
 import { ProgramEditor } from "./program-editor";
 import "./fancy-training.css";
 
@@ -30,7 +30,7 @@ export function ProgramsPage({
   profile: Profile;
   theme: AppearanceTheme;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const client = useQueryClient();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -101,7 +101,7 @@ export function ProgramsPage({
       {exercise.data && (
         <Notice>
           {t("training.chooseProgramForExercise", {
-            name: exerciseName(exercise.data, i18n.language),
+            name: exercise.data.name_en,
           })}
         </Notice>
       )}

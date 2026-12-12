@@ -1,3 +1,5 @@
+import { useWorkoutExercises } from "./use-workout-exercises";
+import { ExerciseImage } from "./exercise-media";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Dumbbell, Plus } from "lucide-react";
 import { useState } from "react";
@@ -24,6 +26,11 @@ export function WorkoutsPage({ id }: { id: string }) {
     queryKey: ["workouts", id, offset, search],
     queryFn: () => workouts(id, offset, search),
   });
+  const catalog = useWorkoutExercises(
+    id,
+    list.data?.flatMap((w) => w.actual.slice(0, 1).map((e) => e.exercise_id)) ??
+      [],
+  );
   const fresh = () => client.invalidateQueries({ queryKey: ["workouts", id] });
   const create = useMutation({
     mutationFn: ({ title, source }: { title: string; source?: string }) =>
@@ -106,6 +113,15 @@ export function WorkoutsPage({ id }: { id: string }) {
         <article className="panel heading-actions" key={row.id}>
           <div>
             <h2>{row.title}</h2>
+            {row.actual[0] && (
+              <ExerciseImage
+                exercise={
+                  catalog.data?.find(
+                    (e) => e.id === row.actual[0]?.exercise_id,
+                  ) ?? row.actual[0]
+                }
+              />
+            )}
             <p className="muted">
               {date.format(new Date(row.workout_day + "T12:00:00Z"))} ·{" "}
               {t("training." + row.status)} ·{" "}

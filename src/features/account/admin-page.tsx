@@ -1,3 +1,5 @@
+import { ExerciseImport } from "@/features/training/exercise-import";
+import { Link } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -119,8 +121,15 @@ export function AdminPage({ actor }: { actor: string }) {
     <div className="page-stack">
       <header className="page-heading">
         <h1>{t("account.adminTitle")}</h1>
+        <Link
+          className="button button-outline"
+          to="/exercises?verification=needs_review"
+        >
+          {t("training.reviewQueue")}
+        </Link>
         <p>{t("account.adminText")}</p>
       </header>
+      <ExerciseImport />
       {statistics.data && (
         <section className="panel form-stack">
           <h2>{t("privacy.statistics")}</h2>

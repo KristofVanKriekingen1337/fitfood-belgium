@@ -244,6 +244,7 @@ function SignedIn({
             path="exercises/:exerciseId?"
             element={
               <ExercisesPage
+                admin={account.data.admin}
                 id={id}
                 canManage={account.data.admin || account.data.trainer}
                 theme={theme}

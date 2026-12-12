@@ -26,11 +26,18 @@ export type Performance = Partial<Record<Measurement, number | string>>;
 
 export type ExerciseInput = {
   name_en: string;
-  name_nl: string | null;
   category: string;
   muscle_groups: string[];
   equipment: string[];
-  instructions: string | null;
+  instructions: string[];
+  primary_muscles?: string[];
+  secondary_muscles?: string[];
+  images?: string[];
+  level?: string | null;
+  force?: string | null;
+  mechanic?: string | null;
+  notes?: string | null;
+  review?: boolean;
   fields: Measurement[];
   rest_seconds: number;
   global?: boolean;
@@ -38,11 +45,15 @@ export type ExerciseInput = {
 };
 export type Exercise = Omit<ExerciseInput, "global" | "archive"> & {
   id: string;
+  source_id?: string | null;
+  verification?: string;
+  exercise_favorites?: { exercise_id: string }[];
   owner_id: string | null;
   archived_at: string | null;
   created_at: string;
 };
 export type PlanExercise = {
+  fields?: Measurement[];
   id: string;
   exercise_id: string;
   sets: Performance[];
@@ -76,7 +87,6 @@ export type ExerciseSnapshot = {
   id: string;
   exercise_id: string;
   name_en: string;
-  name_nl: string | null;
   fields: Measurement[];
   rest_seconds: number;
   notes?: string | null;
@@ -101,13 +111,6 @@ export type WorkoutDraft = Pick<
   Workout,
   "title" | "workout_day" | "notes" | "actual"
 >;
-
-export function exerciseName(
-  exercise: Pick<Exercise, "name_en" | "name_nl">,
-  language: string,
-) {
-  return (language === "nl" && exercise.name_nl) || exercise.name_en;
-}
 
 export function unitFor(field: Measurement, imperial: boolean) {
   if (

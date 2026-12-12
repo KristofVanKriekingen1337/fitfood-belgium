@@ -96,7 +96,21 @@ export type Database = {
       habits: Table<Habit>;
       habit_templates: Table<HabitTemplate>;
       habit_completions: Table<HabitCompletion>;
-      exercises: Table<Exercise>;
+      exercises: Table<
+        Exercise & {
+          search_words: string;
+          source: string;
+          source_commit: string | null;
+          source_repository: string | null;
+          imported_at: string | null;
+          updated_at: string;
+          image_manifest: unknown;
+          customized: boolean;
+          reviewed_at: string | null;
+          reviewed_by: string | null;
+        }
+      >;
+      exercise_favorites: Table<{ user_id: string; exercise_id: string }>;
       training_programs: Table<Program>;
       workouts: Table<Workout>;
       private_coaching_notes: Table<PrivateNote>;
@@ -227,6 +241,7 @@ export type Database = {
       >;
       move_habit: Rpc<{ p_id: string; p_forward: boolean }>;
       habit_streaks: Rpc<{ p_day: string }, HabitStreak[]>;
+      review_exercise_import: Rpc<{ approval: string | null }, unknown>;
       save_exercise: Rpc<
         { p_id: string | null; p_data: ExerciseInput },
         string

@@ -979,6 +979,8 @@ test.describe("exercise catalog permissions", () => {
       id: "45000000-0000-4000-8000-000000000081",
       owner_id: member,
       name_en: "Personal squat",
+      primary_muscles: ["abdominals"],
+      secondary_muscles: ["shoulders"],
       category: "strength",
       fields: ["reps"],
       rest_seconds: 90,
@@ -997,15 +999,28 @@ test.describe("exercise catalog permissions", () => {
     await page.goto("./#/exercises");
   });
 
-  test("lets members manage their personal exercises", async ({ page }) => {
+  test("keeps exercise definitions read-only for members", async ({ page }) => {
+    await expect(
+      page.getByRole("button", { name: "Create exercise" }),
+    ).toHaveCount(0);
     const exercise = page.getByRole("link", { name: /Personal squat/ });
     await exercise.focus();
     await page.keyboard.press("Enter");
     await expect(page.getByText("Keep your balance.")).toBeVisible();
-    for (const name of ["Edit", "Archive"]) {
-      await expect(
-        page.getByRole("button", { name, exact: true }),
-      ).toBeVisible();
+    for (const group of ["primary_muscles", "secondary_muscles"]) {
+      const gap = await page
+        .locator("." + group)
+        .evaluate(
+          (node) =>
+            node.querySelector("ul")!.getBoundingClientRect().top -
+            node.querySelector("h3")!.getBoundingClientRect().bottom,
+        );
+      expect(gap).toBeGreaterThanOrEqual(7);
+    }
+    for (const name of ["Edit", "Archive", "Restore original text"]) {
+      await expect(page.getByRole("button", { name, exact: true })).toHaveCount(
+        0,
+      );
     }
     const result = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
@@ -1015,6 +1030,8 @@ test.describe("exercise catalog permissions", () => {
 
   test("combines filters and clears the results view", async ({ page }) => {
     await page.getByText("Filters and sorting").click();
+    for (const label of ["Review status", "Missing", "Source"])
+      await expect(page.getByLabel(label, { exact: true })).toHaveCount(0);
     await page.getByLabel("Difficulty").selectOption("expert");
     await page.getByLabel("Primary muscles").selectOption("chest");
     await page.getByLabel("Sort by").selectOption("desc");
@@ -1094,6 +1111,32 @@ test.describe("exercise catalog permissions", () => {
     test.describe(role, () => {
       test.use({ [role]: true });
 
+      test("restores original exercise text after confirmation", async ({
+        page,
+      }) => {
+        await page.route("**/rpc/save_exercise", (route) =>
+          route.fulfill({
+            headers: {
+              "access-control-allow-origin": "*",
+              "access-control-allow-headers": "*",
+            },
+            json: "45000000-0000-4000-8000-000000000081",
+          }),
+        );
+        await page.getByRole("link", { name: /Personal squat/ }).click();
+        page.once("dialog", (dialog) => dialog.accept());
+        const saved = page.waitForRequest(
+          (r) =>
+            r.method() === "POST" && r.url().endsWith("/rpc/save_exercise"),
+        );
+        await page
+          .getByRole("button", { name: "Restore original text" })
+          .click();
+        expect((await saved).postDataJSON().p_data).toEqual({
+          restore_text: true,
+        });
+        await expect(page.getByText("Original text restored.")).toBeVisible();
+      });
       test("offers create, edit and archive controls", async ({ page }) => {
         await page.getByRole("button", { name: "Create exercise" }).click();
         await expect(

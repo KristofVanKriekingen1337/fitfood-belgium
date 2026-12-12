@@ -121,6 +121,11 @@
 .catalog-row [aria-pressed="true"] {
   color: var(--primary);
 }
+.primary_muscles,
+.secondary_muscles {
+  display: grid;
+  gap: 0.5rem;
+}
 .secondary_muscles h3 {
   color: #c6a5ff;
 }

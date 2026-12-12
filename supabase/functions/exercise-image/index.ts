@@ -45,12 +45,11 @@ Deno.serve(async (request) => {
     data: { user },
   } = await client.auth.getUser(authorization.slice(7));
   if (!user || user.is_anonymous) return reject(401);
-  const { data } = await client
-    .from("profiles")
-    .select("user_id")
-    .eq("user_id", user.id)
-    .single();
-  if (!data) return reject(403);
+  const { data: account } = await client
+    .rpc("get_account")
+    .single<{ status: string; trainer: boolean; admin: boolean }>();
+  if (account?.status !== "active" || !(account.trainer || account.admin))
+    return reject(403);
   const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
     auth: { persistSession: false },
   });

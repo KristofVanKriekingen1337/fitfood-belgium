@@ -162,6 +162,38 @@ try {
       },
       body,
     });
+  assert.equal((await upload(new Uint8Array([0, 1, 2]))).status, 403);
+  assert.equal(
+    (
+      await first.rpc("save_exercise", {
+        p_id: null,
+        p_data: {
+          name_en: "Denied",
+          category: "strength",
+          fields: ["reps"],
+          rest_seconds: 90,
+        },
+      })
+    ).error?.code,
+    "42501",
+  );
+  // Grant a trainer role only to this disposable, newly registered local fixture.
+  assert.match(profile.user_id, /^[0-9a-f-]{36}$/);
+  execFileSync("docker", [
+    "exec",
+    "supabase_db_fitfood-belgium",
+    "psql",
+    "-U",
+    "postgres",
+    "-d",
+    "postgres",
+    "-v",
+    "ON_ERROR_STOP=1",
+    "-c",
+    "insert into private.user_roles(user_id,role) values ('" +
+      profile.user_id +
+      "','trainer')",
+  ]);
   assert.equal((await upload(new Uint8Array([0, 1, 2]))).status, 400);
   const jpeg = await sharp({
     create: { width: 8, height: 8, channels: 3, background: "#151515" },

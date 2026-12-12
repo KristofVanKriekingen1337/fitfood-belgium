@@ -1,7 +1,9 @@
 import { readdir, readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 
-export async function migrate() {
+export async function migrate(
+  before?: (db: PGlite, filename: string) => Promise<void>,
+) {
   const db = new PGlite();
   await db.exec(`
     create role anon;
@@ -25,6 +27,7 @@ export async function migrate() {
   for (const filename of (await readdir(directory))
     .filter((name) => name.endsWith(".sql"))
     .sort()) {
+    await before?.(db, filename);
     await db.exec(await readFile(new URL(filename, directory), "utf8"));
   }
   return db;

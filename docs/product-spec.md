@@ -624,7 +624,9 @@ The trainee list should display:
 
 Do not display extensive reporting information for every trainee simultaneously.
 
-Active trainers get a dedicated My Trainees navigation entry with their active trainees and a search by display name or username. Selecting a trainee opens their detail page. Pending requests and connection history stay in Coaching.
+Active trainers get a dedicated My Trainees navigation entry with their active trainees and a search by display name or username. Selecting a trainee opens their detail page. My Trainees also shows pending requests and archived relationships without fitness data. A trainer can review requests, and disconnecting archives the relationship. Reconnection requires fresh trainee consent.
+
+Each active card uses initials, three configurable metrics, a period and an optional primary goal. Trainer-wide defaults are copied on acceptance. Trainers can apply a preset and override any metric. Display target percentages only for numeric goals. Deadline-only goals show status and deadline. Manage includes assigned programs, nutrition targets, goals, habits and private notes.
 
 ### Trainee detail page
 

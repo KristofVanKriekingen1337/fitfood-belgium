@@ -1,4 +1,10 @@
 import type {
+  Config,
+  Settings,
+  Snapshot,
+  Item,
+} from "@/features/coaching/dashboard-model";
+import type {
   Account,
   AdminMember,
   AdminTrainerApplication,
@@ -325,6 +331,21 @@ export type Database = {
         { trainer_id: string; specialties: string }[]
       >;
       coaching_connections: Rpc<Record<never, never>, Relationship[]>;
+      trainee_cards: Rpc<{ p_ids: string[]; p_preview?: Config }, Snapshot[]>;
+      dashboard_items: Rpc<
+        { p_relation: string },
+        { goals: Item[]; habits: Item[] }
+      >;
+      dashboard_presets: Rpc<{ p_settings?: Settings }, Settings | null>;
+      dashboard_preferences: Rpc<{ p_relation: string; p_config: Config }>;
+      manage_assignment: Rpc<
+        { p_relation: string; p_kind: string; p_data: object },
+        string
+      >;
+      trainee_history: Rpc<
+        { p_filter: string; p_search: string; p_offset: number },
+        Pick<Relationship, "id" | "username" | "display_name" | "status">[]
+      >;
       my_trainees: Rpc<{ p_search: string; p_offset: number }, RosterTrainee[]>;
       request_coaching: Rpc<{ p_trainer: string }, string>;
       change_coaching: Rpc<{ p_relation: string; p_status: string }>;

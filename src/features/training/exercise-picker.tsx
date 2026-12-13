@@ -45,6 +45,7 @@ export function ExercisePicker({
       filters,
     ],
     queryFn: () => searchExercises(owner, term, offset, filters),
+    gcTime: queryScope.length ? 0 : undefined,
   });
   return (
     <div className="form-stack">

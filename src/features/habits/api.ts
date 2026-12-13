@@ -1,6 +1,7 @@
 import { backend, result } from "@/shared/backend";
 
 export type Habit = {
+  assigned_by?: string | null;
   id: string;
   owner_id: string;
   name: string;

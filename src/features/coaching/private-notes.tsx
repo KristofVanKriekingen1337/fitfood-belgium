@@ -13,7 +13,7 @@ export function PrivateNotes({
   actor: string;
   relationship: string;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const client = useQueryClient();
   const [editing, setEditing] = useState<PrivateNote>();
   const [deleting, setDeleting] = useState("");
@@ -87,7 +87,17 @@ export function PrivateNotes({
       )}
       {notes.data?.map((note) => (
         <article className="small-record heading-actions" key={note.id}>
-          <p>{note.body}</p>
+          <div>
+            <p>{note.body}</p>
+            <small className="muted">
+              {new Date(note.created_at).toLocaleString(i18n.language)}
+              {note.edited_at &&
+                " · " +
+                  t("coaching.dash.edited") +
+                  " " +
+                  new Date(note.edited_at).toLocaleString(i18n.language)}
+            </small>
+          </div>
           {deleting === note.id ? (
             <div className="actions">
               <span>{t("coaching.deleteNote")}</span>

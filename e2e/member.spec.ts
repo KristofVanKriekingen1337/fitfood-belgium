@@ -1800,7 +1800,7 @@ test.describe("coached trainee progress", () => {
     const activeSection = sections.locator('[aria-current="page"]');
     const videos = page.getByRole("region", { name: "Video feedback" });
     const notes = page.getByRole("region", { name: "Private notes" });
-    await expect(activeSection).toHaveText("Trainee overview");
+    await expect(activeSection).toHaveText("Coaching Overview");
     await expect(videos).toHaveCount(0);
     await expect(notes).toHaveCount(0);
     await sections.getByRole("link", { name: "Conversation" }).click();
@@ -1809,7 +1809,7 @@ test.describe("coached trainee progress", () => {
       .fill("Great session!");
     await page.getByRole("button", { name: "Send message" }).click();
     await expect(page.getByText("Great session!")).toBeVisible();
-    const videoTab = sections.getByRole("link", { name: "Video feedback" });
+    const videoTab = page.getByRole("link", { name: "Video feedback" });
     await videoTab.focus();
     await page.keyboard.press("Enter");
     await expect(videoTab).toHaveAttribute("aria-current", "page");
@@ -3192,5 +3192,184 @@ test.describe("Dutch coaching", () => {
       .press("Enter");
     await page.getByRole("button", { name: "Profiel bekijken" }).click();
     await expect(page.getByRole("dialog")).toContainText("Krachttraining");
+  });
+});
+
+test.describe("trainee dashboard", () => {
+  test.use({ trainer: true });
+  test("saves three measurements, applies presets and limits pending access", async ({
+    page,
+    browserName,
+  }) => {
+    const relation = "45000000-0000-4000-8000-000000000075";
+    const person = {
+      id: relation,
+      display_name: "Mira Jacobs",
+      username: "mjacobs",
+    };
+    let config = {
+      period: "30",
+      primary: relation,
+      slots: [
+        { key: "workouts", calc: "value" },
+        { key: "nutritionRate", calc: "percent" },
+        { key: "bodyweight", calc: "latest" },
+      ],
+    };
+    let presets: object | null = null;
+    const goal = {
+      id: relation,
+      name: "Bench press",
+      current: 65,
+      target: 100,
+    };
+    await page.route("**/rest/v1/rpc/**", (route) => {
+      const req = route.request();
+      if (req.method() === "OPTIONS") return route.fallback();
+      const input = req.postDataJSON();
+      const answer = (json: unknown) =>
+        route.fulfill({
+          headers: { "access-control-allow-origin": "*" },
+          json,
+        });
+      switch (new URL(req.url()).pathname.split("/").pop()) {
+        case "my_trainees":
+          return answer([person]);
+        case "trainee_history":
+          return answer([
+            {
+              ...person,
+              status: input.p_filter === "pending" ? "pending" : "disconnected",
+            },
+          ]);
+        case "trainee_cards":
+          return answer([
+            {
+              relationship: relation,
+              subject: member,
+              goal,
+              metrics: [15, 92, 72],
+              config: input.p_preview ?? config,
+            },
+          ]);
+        case "dashboard_presets":
+          presets = input.p_settings ?? presets;
+          return answer(presets);
+        case "dashboard_items":
+          return answer({ goals: [goal], habits: [] });
+        case "dashboard_preferences":
+          config = input.p_config;
+          return answer(null);
+        default:
+          return route.fallback();
+      }
+    });
+    await page.goto("./#/my-trainees");
+    const card = page.getByRole("article").first();
+    await expect(card).toContainText("65%");
+    await expect(card.locator("img")).toHaveCount(0);
+    await expect(card).not.toContainText("@");
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+
+    if (browserName !== "firefox")
+      expect(
+        (await new AxeBuilder({ page }).include(".td-page").analyze())
+          .violations,
+      ).toEqual([]);
+    await page.getByRole("button", { name: "Dashboard presets" }).click();
+    const modal = page.getByRole("dialog");
+    await modal.getByLabel("Preset", { exact: true }).selectOption("");
+    await modal.getByLabel("Name", { exact: true }).fill("Cardio");
+    await modal.getByLabel("Measurement 1").selectOption("minutes");
+    await modal
+      .getByRole("button", { name: "Save changes", exact: true })
+      .click();
+    await expect(modal.getByText("Changes saved.")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await card.getByRole("button", { name: "Manage" }).click();
+    await modal
+      .getByLabel("Preset", { exact: true })
+      .selectOption({ label: "Cardio" });
+    await modal.getByRole("button", { name: "Apply preset" }).click();
+    await expect(modal.getByLabel("Measurement 1")).toHaveValue("minutes");
+    await modal.getByLabel("Measurement 2").selectOption("protein");
+    await modal.getByLabel("Measurement 3").selectOption("waist");
+    await modal.getByLabel("Date range").selectOption("14");
+    await modal
+      .getByRole("button", { name: "Save changes", exact: true })
+      .click();
+    await expect(modal).toHaveCount(0);
+    await page.reload();
+    await expect(card).toContainText("Last 14 days");
+    expect(config.slots.map((s) => s.key)).toEqual([
+      "minutes",
+      "protein",
+      "waist",
+    ]);
+    await page.getByRole("button", { name: "Pending", exact: true }).click();
+    await expect(
+      card.getByRole("button", { name: "Accept request" }),
+    ).toBeVisible();
+    await expect(card.getByText("Bench press")).toHaveCount(0);
+    await page.getByRole("button", { name: "Archived", exact: true }).click();
+    await expect(card.getByText("Disconnected")).toBeVisible();
+  });
+});
+
+test.describe("Dutch trainee dashboard", () => {
+  test.use({ trainer: true, language: "nl" });
+  test("shows initials on tablet with no recorded measurements", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 820, height: 1040 });
+    const id = "45000000-0000-4000-8000-000000000075";
+    await page.route("**/rest/v1/rpc/my_trainees", (route) =>
+      route.request().method() === "OPTIONS"
+        ? route.fallback()
+        : route.fulfill({
+            headers: { "access-control-allow-origin": "*" },
+            json: [{ id, display_name: "Lou De Smet", username: "lou" }],
+          }),
+    );
+    await page.route("**/rest/v1/rpc/trainee_cards", (route) =>
+      route.request().method() === "OPTIONS"
+        ? route.fallback()
+        : route.fulfill({
+            headers: { "access-control-allow-origin": "*" },
+            json: [
+              {
+                relationship: id,
+                subject: member,
+                goal: null,
+                metrics: [null, null, null],
+                config: {
+                  period: "30",
+                  slots: [
+                    { key: "workouts", calc: "value" },
+                    { key: "nutritionRate", calc: "percent" },
+                    { key: "bodyweight", calc: "latest" },
+                  ],
+                },
+              },
+            ],
+          }),
+    );
+    await page.goto("./#/my-trainees");
+    await expect(page.getByText("Geen gegevens", { exact: true })).toHaveCount(
+      3,
+    );
+    await expect(page.getByText("LS", { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Geen hoofddoel gekozen" }),
+    ).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
   });
 });

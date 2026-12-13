@@ -39,7 +39,7 @@ export function ReportsPage({
   coaching?: CoachingReport;
 }) {
   const { t, i18n } = useTranslation();
-  const fancy = theme === "fancy" && !coaching;
+  const fancy = theme === "fancy";
   const today = localDay(profile.timezone);
   const id = profile.user_id;
   const [search, setSearch] = useSearchParams();

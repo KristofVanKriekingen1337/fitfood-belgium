@@ -2,6 +2,7 @@ import { backend, result } from "@/shared/backend";
 
 export type GoalOutcome = "completed" | "failed";
 export type Goal = {
+  assigned_by?: string | null;
   reward: string | null;
   outcome: GoalOutcome | null;
   id: string;

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { youtubeVideoId } from "./feedback-model";
+import { youtubeVideoId, messageVideos, messageSchema } from "./feedback-model";
 
 const id = "aBcd3fgh-J_";
 
@@ -23,4 +23,20 @@ it.each([
   `<iframe src="https://youtu.be/${id}"></iframe>`,
 ])("rejects URLs that cannot safely identify a YouTube video (%s)", (url) => {
   expect(youtubeVideoId(url)).toBeNull();
+});
+
+it("extracts distinct YouTube links in prose and limits attachments", () => {
+  expect(
+    messageVideos(
+      "Review (https://youtu.be/abcdefghijk), https://www.youtube.com/watch?v=abcdefghijk and https://youtu.be.evil.test/abcdefghijk",
+    ),
+  ).toEqual(["abcdefghijk"]);
+  expect(
+    messageSchema.safeParse(
+      Array.from(
+        { length: 6 },
+        (_, n) => "https://youtu.be/abcdefghij" + n,
+      ).join(" "),
+    ).success,
+  ).toBe(false);
 });

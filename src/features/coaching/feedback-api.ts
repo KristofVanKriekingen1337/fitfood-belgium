@@ -10,6 +10,9 @@ export type CoachingVideo = {
   id: string;
   relationship_id: string;
   youtube_id: string;
+  author_id: string | null;
+  title: string;
+  message_id: number | null;
   recorded_on: string;
   caption: string;
   created_at: string;
@@ -89,14 +92,19 @@ export async function getCoachingVideos(
   );
 }
 
-export function shareCoachingVideo(input: VideoInput) {
+export function shareCoachingVideo(input: VideoInput, clientId: string) {
   const { url, ...entry } = input;
   const youtubeId = youtubeVideoId(url);
   if (!youtubeId) throw new Error("Invalid YouTube video URL");
   return result(
-    backend()
-      .from("coaching_videos")
-      .insert({ ...entry, youtube_id: youtubeId }),
+    backend().rpc("send_coaching_message", {
+      p_relation: entry.relationship_id,
+      p_client: clientId,
+      p_body: entry.caption || "https://youtu.be/" + youtubeId,
+      p_videos: [youtubeId],
+      p_title: entry.title,
+      p_recorded: entry.recorded_on,
+    }),
   );
 }
 

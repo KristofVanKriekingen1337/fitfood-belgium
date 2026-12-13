@@ -14,6 +14,7 @@ import { assignProgram, changeCoaching, coachingProfile } from "./api";
 import { FeedbackError, SharedCoachingInfo } from "./coaching-info";
 import { PrivateNotes } from "./private-notes";
 import { TraineeNavigation } from "./trainee-navigation";
+import { Conversation } from "./conversation";
 import { VideoFeedback } from "./video-feedback";
 
 export function TraineePage({ actor }: { actor: string }) {
@@ -33,11 +34,13 @@ export function TraineePage({ actor }: { actor: string }) {
   const [search, setSearch] = useSearchParams();
   const requestedTab = search.get("tab");
   const tab =
-    requestedTab === "notes"
-      ? "notes"
-      : requestedTab === "videos" || search.has("video")
-        ? "videos"
-        : "overview";
+    requestedTab === "chat"
+      ? "chat"
+      : requestedTab === "notes"
+        ? "notes"
+        : requestedTab === "videos" || search.has("video")
+          ? "videos"
+          : "overview";
   const pickedDay = z.iso.date().safeParse(search.get("date"));
   const day = pickedDay.success ? pickedDay.data : today;
   const [targetsOpen, setTargetsOpen] = useState(false);
@@ -150,6 +153,15 @@ export function TraineePage({ actor }: { actor: string }) {
         )}
       </div>
       {disconnect.isError && <FeedbackError />}
+      {tab === "chat" && (
+        <Conversation
+          key={id}
+          actor={actor}
+          relationship={id}
+          peer={member.data?.display_name ?? t("coaching.trainee")}
+          videoPath={"/my-trainees/" + id + "?tab=videos"}
+        />
+      )}
       {tab === "videos" && (
         <VideoFeedback
           key={id}

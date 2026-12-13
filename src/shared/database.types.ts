@@ -122,6 +122,21 @@ export type Database = {
       >;
       trainee_coaching_info: Table<CoachingInfo>;
       trainee_coaching_info_shares: Table<{ relationship_id: string }>;
+      coaching_messages: {
+        Row: {
+          id: number;
+          relationship_id: string;
+          author_id: string;
+          client_id: string;
+          attachment_digest: string;
+          body: string;
+          created_at: string;
+          read_at: string | null;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       coaching_videos: {
         Row: CoachingVideo;
         Insert: Pick<
@@ -135,6 +150,13 @@ export type Database = {
             columns: ["relationship_id"];
             isOneToOne: false;
             referencedRelation: "trainer_relationships";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "coaching_videos_message_id_fkey";
+            columns: ["message_id"];
+            isOneToOne: false;
+            referencedRelation: "coaching_messages";
             referencedColumns: ["id"];
           },
         ];
@@ -281,6 +303,26 @@ export type Database = {
       trainer_directory: Rpc<
         { p_search: string; p_offset: number },
         TrainerListing[]
+      >;
+      send_coaching_message: Rpc<
+        {
+          p_relation: string;
+          p_client: string;
+          p_body: string;
+          p_videos: string[];
+          p_title?: string;
+          p_recorded?: string;
+        },
+        number
+      >;
+      read_coaching_messages: Rpc<{ p_relation: string; p_ids: number[] }>;
+      unread_coaching_messages: Rpc<
+        Record<never, never>,
+        { relationship_id: string; unread: number }[]
+      >;
+      coach_cards: Rpc<
+        { p_ids: string[] },
+        { trainer_id: string; specialties: string }[]
       >;
       coaching_connections: Rpc<Record<never, never>, Relationship[]>;
       my_trainees: Rpc<{ p_search: string; p_offset: number }, RosterTrainee[]>;

@@ -37,9 +37,23 @@ export const videoSchema = z.object({
     .max(500)
     .refine((value) => youtubeVideoId(value) !== null),
   recorded_on: z.iso.date().refine((value) => value >= "0001-01-01"),
+  title: z.string().trim().max(120),
   caption: z.string().trim().max(2000),
 });
 
 export const replySchema = z.object({
   body: z.string().trim().min(1).max(2000),
 });
+
+export function messageVideos(message: string) {
+  const ids = new Set<string>();
+  for (const match of message.matchAll(/https:\/\/[^\s<>"']+/gi)) {
+    const id = youtubeVideoId(match[0].replace(/[.,!?;:)\]}]+$/, ""));
+    if (id) ids.add(id);
+  }
+  return [...ids];
+}
+
+export const messageSchema = replySchema.shape.body.refine(
+  (text) => messageVideos(text).length <= 5,
+);

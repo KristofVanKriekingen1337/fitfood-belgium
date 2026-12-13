@@ -1,18 +1,51 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate, useSearchParams } from "react-router";
 import { z } from "zod";
 import { Avatar, Button, Field, Notice, Spinner } from "@/shared/ui";
 import { changeCoaching, connections, directory, requestCoaching } from "./api";
 import type { Relationship } from "./api";
-import { FeedbackError, MyCoachingInfo } from "./coaching-info";
+import { Users, UserRoundSearch, Archive, Video } from "lucide-react";
+
+import { CoachWorkspace } from "./coach-workspace";
+import { FeedbackError } from "./coaching-info";
 import { VideoFeedback } from "./video-feedback";
 
 type Action =
   | { request: string }
   | { id: string; status: Exclude<Relationship["status"], "pending"> };
 
+function CoachProfile({
+  row,
+}: {
+  row: Awaited<ReturnType<typeof directory>>[number];
+}) {
+  const { t } = useTranslation();
+  const ref = useRef<HTMLDialogElement>(null);
+  return (
+    <>
+      <Button
+        variant="outline"
+        aria-haspopup="dialog"
+        onClick={() => ref.current?.showModal()}
+      >
+        {t("coaching.viewProfile")}
+      </Button>
+      <dialog className="coach-profile" aria-label={row.display_name} ref={ref}>
+        <Avatar name={row.avatar ?? "bolt"} />
+        <h2>{row.display_name}</h2>
+        <p className="muted">@{row.username}</p>
+        <strong>{row.specialties}</strong>
+        <p>{row.biography}</p>
+        {row.website_url && <p>{row.website_url}</p>}
+        <Button onClick={() => ref.current?.close()}>
+          {t("common.close")}
+        </Button>
+      </dialog>
+    </>
+  );
+}
 function normalizeSearch(value: string) {
   return value
     .trim()
@@ -23,7 +56,7 @@ function normalizeSearch(value: string) {
 }
 
 function isArchived(row: Relationship) {
-  return row.status === "cancelled";
+  return row.status !== "pending" && row.status !== "accepted";
 }
 
 export function CoachingPage({
@@ -64,7 +97,7 @@ export function CoachingPage({
       : (relatives.data?.filter(
           (row) =>
             !isArchived(row) &&
-            !(row.trainer_id === id && row.status === "accepted") &&
+            row.status !== "accepted" &&
             (!term ||
               normalizeSearch(row.display_name).includes(term) ||
               normalizeSearch(row.username).includes(term)),
@@ -125,6 +158,32 @@ export function CoachingPage({
     );
   }
 
+  function disconnectAction(row: Relationship) {
+    return disconnect === row.id ? (
+      <>
+        <span>{t("coaching.disconnectConfirm")}</span>
+        <Button
+          variant="outline"
+          disabled={mutation.isPending}
+          onClick={() =>
+            mutation.mutate({
+              id: row.id,
+              status: "disconnected",
+            })
+          }
+        >
+          {t("coaching.disconnect")}
+        </Button>
+        <Button variant="ghost" onClick={() => setDisconnect("")}>
+          {t("common.cancel")}
+        </Button>
+      </>
+    ) : (
+      <Button variant="ghost" onClick={() => setDisconnect(row.id)}>
+        {t("coaching.disconnect")}
+      </Button>
+    );
+  }
   const legacyVideoRelationship = z.uuid().safeParse(params.get("connection"));
   if (trainer && view === "videos" && legacyVideoRelationship.success) {
     return (
@@ -136,17 +195,21 @@ export function CoachingPage({
   }
 
   return (
-    <div className="page-stack">
+    <div className="page-stack fancy-workspace coach-page">
       <header className="page-heading">
-        <h1>{t("coaching.title")}</h1>
+        <h1>
+          <Users aria-hidden="true" />
+          {t("coaching.title")}
+        </h1>
         <p>{t("coaching.subtitle")}</p>
       </header>
-      <div className="actions">
+      <div className="actions coach-tabs">
         <Button
           variant="outline"
           aria-pressed={view === "connections"}
           onClick={() => setParams({}, { replace: true })}
         >
+          <Users aria-hidden="true" size={19} />
           {t("coaching.connections")}
         </Button>
         <Button
@@ -154,6 +217,7 @@ export function CoachingPage({
           aria-pressed={view === "directory"}
           onClick={() => setParams({ view: "directory" }, { replace: true })}
         >
+          <UserRoundSearch aria-hidden="true" size={19} />
           {t("coaching.directory")}
         </Button>
         <Button
@@ -161,18 +225,24 @@ export function CoachingPage({
           aria-pressed={view === "videos"}
           onClick={() => setParams({ view: "videos" }, { replace: true })}
         >
-          {t("coaching.videoFeedback")}
+          <Video aria-hidden="true" size={19} />
+          {t("coaching.sharedVideos")}
         </Button>
         <Button
           variant="outline"
           aria-pressed={view === "archived"}
           onClick={() => setParams({ view: "archived" }, { replace: true })}
         >
+          <Archive aria-hidden="true" size={19} />
           {t("coaching.archived")}
         </Button>
       </div>
-      {view === "connections" && (
-        <MyCoachingInfo actor={id} connections={relatives.data ?? []} />
+      {view === "connections" && relatives.isSuccess && (
+        <CoachWorkspace
+          actor={id}
+          connections={relatives.data}
+          disconnect={disconnectAction}
+        />
       )}
       {view === "videos" && relatives.isSuccess && (
         <VideoFeedback
@@ -181,18 +251,20 @@ export function CoachingPage({
           timezone={timezone}
         />
       )}
-      {view === "connections" && trainer && (
-        <div className="search-bar">
-          <Field
-            type="search"
-            label={t("coaching.searchConnections")}
-            value={connectionSearch}
-            autoComplete="off"
-            maxLength={100}
-            onChange={(event) => setConnectionSearch(event.target.value)}
-          />
-        </div>
-      )}
+      {view === "connections" &&
+        trainer &&
+        relatives.data?.some((row) => row.status === "pending") && (
+          <div className="search-bar">
+            <Field
+              type="search"
+              label={t("coaching.searchConnections")}
+              value={connectionSearch}
+              autoComplete="off"
+              maxLength={100}
+              onChange={(event) => setConnectionSearch(event.target.value)}
+            />
+          </div>
+        )}
       {view === "directory" && (
         <form
           className="search-bar"
@@ -224,50 +296,58 @@ export function CoachingPage({
         query.isSuccess &&
         (view === "directory"
           ? query.data.length === 0
-          : visibleConnections.length === 0) && (
+          : visibleConnections.length === 0 &&
+            (view === "archived" ||
+              !!term ||
+              !relatives.data?.some(
+                (row) => row.trainee_id === id && row.status === "accepted",
+              ))) && (
           <p className="muted" role="status">
             {t(emptyLabel)}
           </p>
         )}
-      {view === "directory" &&
-        trainers.data?.map((row) => {
-          const current = relatives.data?.find(
-            (item) =>
-              item.trainee_id === id &&
-              item.trainer_id === row.user_id &&
-              ["pending", "accepted"].includes(item.status),
-          );
-          return (
-            <article className="panel form-stack" key={row.user_id}>
-              <div className="heading-actions">
-                <div className="actions">
-                  <Avatar name={row.avatar} />
-                  <div>
-                    <h2>{row.display_name}</h2>
-                    <p className="muted">@{row.username}</p>
-                  </div>
-                </div>
-                {current?.status === "pending" ? (
+      {view === "directory" && (
+        <div className="coach-directory">
+          {trainers.data?.map((row) => {
+            const current = relatives.data?.find(
+              (item) =>
+                item.trainee_id === id &&
+                item.trainer_id === row.user_id &&
+                ["pending", "accepted"].includes(item.status),
+            );
+            return (
+              <article className="panel form-stack" key={row.user_id}>
+                <div className="heading-actions">
                   <div className="actions">
-                    <span className="muted">{t("coaching.pending")}</span>
-                    {cancelRequest(current.id)}
+                    <Avatar name={row.avatar ?? "bolt"} />
+                    <div>
+                      <h2>{row.display_name}</h2>
+                      <p className="muted">@{row.username}</p>
+                    </div>
                   </div>
-                ) : (
-                  <Button
-                    variant="outline"
-                    disabled={mutation.isPending || Boolean(current)}
-                    onClick={() => mutation.mutate({ request: row.user_id })}
-                  >
-                    {t(current ? "coaching.accepted" : "coaching.request")}
-                  </Button>
-                )}
-              </div>
-              <p>{row.biography}</p>
-              <p className="muted">{row.specialties}</p>
-              {row.website_url && <p>{row.website_url}</p>}
-            </article>
-          );
-        })}
+                  {current?.status === "pending" ? (
+                    <div className="actions">
+                      <span className="muted">{t("coaching.pending")}</span>
+                      {cancelRequest(current.id)}
+                    </div>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      disabled={mutation.isPending || Boolean(current)}
+                      onClick={() => mutation.mutate({ request: row.user_id })}
+                    >
+                      {t(current ? "coaching.accepted" : "coaching.request")}
+                    </Button>
+                  )}
+                </div>
+                <p>{row.biography}</p>
+                <p className="muted">{row.specialties}</p>
+                <CoachProfile row={row} />
+              </article>
+            );
+          })}
+        </div>
+      )}
       {view === "directory" &&
         trainers.isSuccess &&
         (offset > 0 || trainers.data.length === 24) && (
@@ -329,35 +409,9 @@ export function CoachingPage({
                 {row.status === "pending" &&
                   !myTrainee &&
                   cancelRequest(row.id)}
-                {(row.status === "accepted" ||
-                  (row.status === "pending" && myTrainee)) &&
-                  (disconnect === row.id ? (
-                    <>
-                      <span>{t("coaching.disconnectConfirm")}</span>
-                      <Button
-                        variant="outline"
-                        disabled={mutation.isPending}
-                        onClick={() =>
-                          mutation.mutate({
-                            id: row.id,
-                            status: "disconnected",
-                          })
-                        }
-                      >
-                        {t("coaching.disconnect")}
-                      </Button>
-                      <Button variant="ghost" onClick={() => setDisconnect("")}>
-                        {t("common.cancel")}
-                      </Button>
-                    </>
-                  ) : (
-                    <Button
-                      variant="ghost"
-                      onClick={() => setDisconnect(row.id)}
-                    >
-                      {t("coaching.disconnect")}
-                    </Button>
-                  ))}
+                {row.status === "pending" &&
+                  myTrainee &&
+                  disconnectAction(row)}{" "}
               </div>
             </article>
           );

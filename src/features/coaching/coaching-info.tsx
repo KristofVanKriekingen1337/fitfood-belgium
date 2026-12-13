@@ -1,5 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Button, Notice, Spinner, Textarea } from "@/shared/ui";
@@ -115,54 +116,79 @@ export function MyCoachingInfo({
   const trainers = connections.filter(
     (row) => row.trainee_id === actor && row.status === "accepted",
   );
+  const [editing, setEditing] = useState(false);
   const hasInfo = Boolean(info.data?.allergies || info.data?.notes);
 
   return (
-    <section className="panel form-stack" aria-labelledby="my-coaching-info">
-      <h2 id="my-coaching-info">{t("coaching.myInfo")}</h2>
-      <p className="muted">{t("coaching.infoHelp")}</p>
-      {info.isPending && <Spinner />}
-      {info.isError && <FeedbackError retry={() => void info.refetch()} />}
-      {info.isSuccess && (
-        <CoachingInfoForm owner={actor} fields={info.data ?? emptyInfo} />
-      )}
-      <h3>{t("coaching.infoSharing")}</h3>
-      {shares.isPending && <Spinner />}
-      {shares.isError && <FeedbackError retry={() => void shares.refetch()} />}
-      {share.isError && <FeedbackError />}
-      {trainers.length === 0 && (
-        <p className="muted">{t("coaching.shareNeedsTrainer")}</p>
-      )}
-      {shares.isSuccess &&
-        trainers.map((trainer) => {
-          const shared = shares.data.some(
-            (row) => row.relationship_id === trainer.id,
-          );
-          const title = shared
-            ? t("coaching.stopSharingInfo")
-            : t("coaching.shareInfo");
-          return (
-            <div className="small-record heading-actions" key={trainer.id}>
-              <div>
-                <strong>{trainer.display_name}</strong>
-                <p className="muted">
-                  {t(shared ? "coaching.infoShared" : "coaching.infoPrivate")}
-                </p>
+    <details className="panel coach-info">
+      <summary>{t("coaching.myInfo")}</summary>
+      <div className="form-stack">
+        <p className="muted">{t("coaching.infoHelp")}</p>
+        {info.isPending && <Spinner />}
+        {info.isError && <FeedbackError retry={() => void info.refetch()} />}
+        {info.isSuccess && (
+          <>
+            <Button
+              variant="outline"
+              aria-expanded={editing}
+              onClick={() => setEditing(!editing)}
+            >
+              {t(editing ? "common.cancel" : "common.edit")}
+            </Button>
+            {editing ? (
+              <CoachingInfoForm owner={actor} fields={info.data ?? emptyInfo} />
+            ) : (
+              hasInfo && (
+                <dl className="coaching-text">
+                  <dt>{t("coaching.allergies")}</dt>
+                  <dd>{info.data?.allergies || "—"}</dd>
+                  <dt>{t("coaching.otherInfo")}</dt>
+                  <dd>{info.data?.notes || "—"}</dd>
+                </dl>
+              )
+            )}
+          </>
+        )}
+        <h3>{t("coaching.infoSharing")}</h3>
+        {shares.isPending && <Spinner />}
+        {shares.isError && (
+          <FeedbackError retry={() => void shares.refetch()} />
+        )}
+        {share.isError && <FeedbackError />}
+        {trainers.length === 0 && (
+          <p className="muted">{t("coaching.shareNeedsTrainer")}</p>
+        )}
+        {shares.isSuccess &&
+          trainers.map((trainer) => {
+            const shared = shares.data.some(
+              (row) => row.relationship_id === trainer.id,
+            );
+            const title = shared
+              ? t("coaching.stopSharingInfo")
+              : t("coaching.shareInfo");
+            return (
+              <div className="small-record heading-actions" key={trainer.id}>
+                <div>
+                  <strong>{trainer.display_name}</strong>
+                  <p className="muted">
+                    {t(shared ? "coaching.infoShared" : "coaching.infoPrivate")}
+                  </p>
+                </div>
+                <Button
+                  variant="outline"
+                  aria-label={`${title} · ${trainer.display_name} (@${trainer.username})`}
+                  disabled={share.isPending || (!shared && !hasInfo)}
+                  onClick={() =>
+                    share.mutate({ relationship: trainer.id, sharing: !shared })
+                  }
+                >
+                  {title}
+                </Button>
               </div>
-              <Button
-                variant="outline"
-                aria-label={`${title} · ${trainer.display_name} (@${trainer.username})`}
-                disabled={share.isPending || (!shared && !hasInfo)}
-                onClick={() =>
-                  share.mutate({ relationship: trainer.id, sharing: !shared })
-                }
-              >
-                {title}
-              </Button>
-            </div>
-          );
-        })}
-    </section>
+            );
+          })}
+      </div>
+    </details>
   );
 }
 

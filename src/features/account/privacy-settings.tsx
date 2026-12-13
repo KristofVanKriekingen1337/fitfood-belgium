@@ -9,6 +9,7 @@ const events: Record<string, string> = {
   trainer_approved: "coaching.noticeApproved",
   trainer_rejected: "coaching.noticeDenied",
   trainer_revoked: "coaching.noticeRevoked",
+  coaching_message_sent: "coaching.messageSent",
   coaching_requested: "privacy.requested",
   coaching_accepted: "privacy.accepted",
   coaching_rejected: "privacy.rejected",

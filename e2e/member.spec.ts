@@ -155,10 +155,30 @@ test("shares private coaching info and a dated YouTube thread with a selected tr
   let info: { owner_id: string; allergies: string; notes: string } | null =
     null;
   let shared = false;
+  const messages = [
+    {
+      id: 1,
+      author_id: trainerId,
+      body: "How was your session?",
+      created_at: "2026-03-05T12:00:00Z",
+      read_at: null as string | null,
+      coaching_videos: [] as {
+        id: string;
+        youtube_id: string;
+        title: string;
+      }[],
+    },
+  ];
   const videos: object[] = [];
+  await page.route("https://www.youtube-nocookie.com/**", (route) =>
+    route.fulfill({ contentType: "text/html", body: "Player" }),
+  );
+  await page.route("https://i.ytimg.com/**", (route) =>
+    route.fulfill({ status: 404 }),
+  );
   const replies: object[] = [];
   await page.route(
-    /127\.0\.0\.1:54321\/rest\/v1\/(?:rpc\/coaching_connections|trainee_coaching_info(?:_shares)?|coaching_video(?:s|_comments)|notifications)(?:\?|$)/,
+    /127\.0\.0\.1:54321\/rest\/v1\/(?:rpc\/(?:coaching_connections|send_coaching_message|read_coaching_messages|unread_coaching_messages)|coaching_messages|trainee_coaching_info(?:_shares)?|coaching_video(?:s|_comments)|notifications)(?:\?|$)/,
     async (route) => {
       const request = route.request();
       const { pathname: path, searchParams } = new URL(request.url());
@@ -205,17 +225,39 @@ test("shares private coaching info and a dated YouTube thread with a selected tr
           shared = false;
         }
         data = shared ? [{ relationship_id: relationId }] : [];
-      } else if (path.endsWith("coaching_videos")) {
-        if (request.method() === "POST") {
-          expect(request.postDataJSON()).toEqual({
-            relationship_id: relationId,
-            youtube_id: "abcdefghijk",
-            recorded_on: "2026-03-04",
-            caption: "Check my squat depth",
+      } else if (path.endsWith("unread_coaching_messages")) {
+        data = messages[0]?.read_at
+          ? []
+          : [{ relationship_id: relationId, unread: 1 }];
+      } else if (path.endsWith("read_coaching_messages")) {
+        expect(request.postDataJSON()).toEqual({
+          p_relation: relationId,
+          p_ids: [1],
+        });
+        messages[0]!.read_at = "2026-03-05T12:01:00Z";
+        data = null;
+      } else if (path.endsWith("coaching_messages")) {
+        data =
+          searchParams.get("relationship_id") === "eq." + relationId
+            ? [...messages].reverse()
+            : [];
+      } else if (path.endsWith("send_coaching_message")) {
+        const input = request.postDataJSON();
+        expect(input.p_relation).toBe(relationId);
+        expect(input.p_client).toBeTruthy();
+        if (input.p_recorded) {
+          expect(input).toMatchObject({
+            p_videos: ["abcdefghijk"],
+            p_recorded: "2026-03-04",
+            p_title: "Squat check",
           });
           videos.push({
-            ...request.postDataJSON(),
             id: videoId,
+            relationship_id: relationId,
+            youtube_id: input.p_videos[0],
+            recorded_on: input.p_recorded,
+            caption: input.p_body,
+            title: input.p_title,
             created_at: "2026-03-05T12:00:00Z",
             trainer_relationships: { trainee_id: member, status: "accepted" },
           });
@@ -226,12 +268,21 @@ test("shares private coaching info and a dated YouTube thread with a selected tr
             body: "Try slowing down",
             created_at: "2026-03-05T12:10:00Z",
           });
+        } else {
+          expect(input.p_videos).toEqual(["123456789ab"]);
+          messages.push({
+            id: 2,
+            author_id: member,
+            body: input.p_body,
+            read_at: null,
+            created_at: "2026-03-05T12:03:00Z",
+            coaching_videos: [
+              { id: videoId, youtube_id: "123456789ab", title: "Deadlift" },
+            ],
+          });
         }
-        if (request.method() === "GET") {
-          expect(searchParams.get("trainer_relationships.trainee_id")).toBe(
-            `eq.${member}`,
-          );
-        }
+        data = 2;
+      } else if (path.endsWith("coaching_videos")) {
         data = videos;
       } else if (path.endsWith("notifications")) {
         data = videos.length
@@ -269,6 +320,31 @@ test("shares private coaching info and a dated YouTube thread with a selected tr
     },
   );
   await page.goto("./#/coaching");
+  await expect(page.getByRole("button", { name: "My Coach" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.getByText("How was your session?")).toBeVisible();
+  await expect.poll(() => messages[0]?.read_at).toBeTruthy();
+  const choose = page.getByLabel("Choose a connected trainer");
+  await choose.selectOption(otherRelation);
+  await expect(page.getByText("How was your session?")).toHaveCount(0);
+  await choose.selectOption(relationId);
+  const composer = page.getByLabel("Write a message or paste a YouTube link");
+  await composer.fill("Deadlift https://youtu.be/123456789ab");
+  await composer.press("Enter");
+  await expect(page.locator("iframe")).toHaveAttribute(
+    "src",
+    "https://www.youtube-nocookie.com/embed/123456789ab",
+  );
+  await expect(page.getByText("No training plan assigned yet.")).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  await page.getByText("My coaching info", { exact: true }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByLabel("Allergies and intolerances").fill("Sesame");
   await page
     .getByLabel("Other things my trainer should know")
@@ -294,7 +370,11 @@ test("shares private coaching info and a dated YouTube thread with a selected tr
     page.getByRole("button", { name: /share coaching info · Coach River/i }),
   ).toBeVisible();
 
-  await page.getByRole("button", { name: "Video feedback" }).focus();
+  await page.getByRole("link", { name: "Share a video" }).click();
+  await expect(page.getByLabel("Trainer", { exact: true })).toHaveValue(
+    relationId,
+  );
+  await page.getByRole("button", { name: "Shared Videos" }).focus();
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Add video" }).click();
   await page.getByLabel("Trainer", { exact: true }).selectOption(relationId);
@@ -302,8 +382,9 @@ test("shares private coaching info and a dated YouTube thread with a selected tr
     .getByLabel("YouTube link")
     .fill("https://youtu.be/abcdefghijk?si=example");
   await page.getByLabel("Recording date").fill("2026-03-04");
+  await page.getByLabel("Video title (optional)").fill("Squat check");
   await page
-    .getByLabel("Comment for your trainer (optional)")
+    .getByLabel("Opening comment (optional)")
     .fill("Check my squat depth");
   await page.getByRole("button", { name: "Share video" }).click();
   await expect(page.getByText("Shared with Coach River")).toBeVisible();
@@ -316,7 +397,11 @@ test("shares private coaching info and a dated YouTube thread with a selected tr
   if (browserName !== "firefox") {
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   }
-  await expect(page.locator("iframe")).toHaveCount(0);
+  await page.getByRole("button", { name: /Play video/ }).click();
+  await expect(page.locator("iframe")).toHaveAttribute(
+    "src",
+    "https://www.youtube-nocookie.com/embed/abcdefghijk",
+  );
   const youtube = page.getByRole("link", { name: /Watch on YouTube/ });
   await expect(youtube).toHaveAttribute(
     "href",
@@ -1475,6 +1560,8 @@ test.describe("coached trainee progress", () => {
     let bodyReads = 0;
     let note: { id: string; body: string } | undefined;
     const videoReplies: object[] = [];
+    const chat: object[] = [];
+    await page.route("https://i.ytimg.com/**", (route) => route.abort());
     await page.route("**/rest/v1/**", async (route) => {
       const request = route.request();
       if (request.method() === "OPTIONS" || request.method() === "HEAD")
@@ -1498,6 +1585,22 @@ test.describe("coached trainee progress", () => {
               avatar: "bolt",
             },
           ]);
+        case "/rest/v1/coaching_messages":
+          return reply(chat);
+        case "/rest/v1/rpc/send_coaching_message": {
+          expect(request.postDataJSON()).toMatchObject({
+            p_relation: relation,
+            p_body: "Great session!",
+          });
+          chat.push({
+            id: 1,
+            body: "Great session!",
+            created_at: day + "T13:00:00Z",
+            author_id: member,
+            coaching_videos: [],
+          });
+          return reply(1);
+        }
         case "/rest/v1/rpc/my_trainees":
           return reply(
             active
@@ -1700,6 +1803,12 @@ test.describe("coached trainee progress", () => {
     await expect(activeSection).toHaveText("Trainee overview");
     await expect(videos).toHaveCount(0);
     await expect(notes).toHaveCount(0);
+    await sections.getByRole("link", { name: "Conversation" }).click();
+    await page
+      .getByLabel("Write a message or paste a YouTube link")
+      .fill("Great session!");
+    await page.getByRole("button", { name: "Send message" }).click();
+    await expect(page.getByText("Great session!")).toBeVisible();
     const videoTab = sections.getByRole("link", { name: "Video feedback" });
     await videoTab.focus();
     await page.keyboard.press("Enter");
@@ -1740,7 +1849,7 @@ test.describe("coached trainee progress", () => {
       }),
     ).toHaveAttribute("href", videoDestination);
     await page
-      .getByRole("link", { name: "A trainee requested video feedback." })
+      .getByRole("link", { name: "A coaching video was shared with you." })
       .click();
     await expect(page.getByLabel("Write a reply")).toBeVisible();
     await page.getByLabel("Write a reply").fill("Start from a full hang");
@@ -1970,9 +2079,7 @@ test.describe("trainer connections", () => {
       .click();
     await expect(archiveTab).toHaveAttribute("aria-pressed", "true");
     await expect(cards).toHaveCount(2);
-    await page
-      .getByRole("button", { name: "Connections", exact: true })
-      .click();
+    await page.getByRole("button", { name: "My Coach", exact: true }).click();
     await expect(cards).toHaveCount(0);
   });
 });
@@ -2039,10 +2146,10 @@ test("archives outgoing requests cancelled from Connections and Find trainers", 
   await page.goto("./#/coaching?view=archived");
   const archive = page.getByRole("button", { name: "Archived", exact: true });
   const connections = page.getByRole("button", {
-    name: "Connections",
+    name: "My Coach",
     exact: true,
   });
-  const find = page.getByRole("button", { name: "Find trainers" });
+  const find = page.getByRole("button", { name: "Find a Coach" });
   const request = page.getByRole("button", { name: "Request coaching" });
   const cancel = page.getByRole("button", { name: "Cancel request" });
   const success = page
@@ -2050,8 +2157,11 @@ test("archives outgoing requests cancelled from Connections and Find trainers", 
     .filter({ hasText: "Coaching request cancelled." });
   const cards = page.getByRole("article").filter({ hasText: displayName });
   await expect(archive).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText("No cancelled requests.")).toBeVisible();
+  await expect(page.getByText("No archived connections.")).toBeVisible();
   await find.click();
+  await page.getByRole("button", { name: "View Profile" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Strength");
+  await page.keyboard.press("Escape");
   await request.click();
   await expect(cancel).toBeVisible();
   await connections.click();
@@ -3044,4 +3154,43 @@ test("Basic achievement collection retries a failed opt-in and keeps the origina
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("heading", { name: "Level 1" })).toBeVisible();
   await expect(page.locator(".fancy-achievements")).toHaveCount(0);
+});
+
+test.describe("Dutch coaching", () => {
+  test.use({ language: "nl" });
+  test("searches the directory and opens a profile", async ({ page }) => {
+    await page.route("**/rest/v1/rpc/trainer_directory", (route) =>
+      route.request().method() === "OPTIONS"
+        ? route.fallback()
+        : route.fulfill({
+            headers: { "access-control-allow-origin": "*" },
+            json:
+              route.request().postDataJSON().p_search === "Kracht"
+                ? [
+                    {
+                      user_id: member,
+                      username: "rowan",
+                      display_name: "Rowan",
+                      avatar: "bolt",
+                      biography: "Personal trainer",
+                      specialties: "Krachttraining",
+                    },
+                  ]
+                : [],
+          }),
+    );
+    await page.goto("./#/coaching");
+    await expect(
+      page.getByRole("button", { name: "Mijn coach", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "Coach zoeken" }).click();
+    await page
+      .getByLabel("Zoek op trainernaam of specialisatie")
+      .fill("Kracht");
+    await page
+      .getByLabel("Zoek op trainernaam of specialisatie")
+      .press("Enter");
+    await page.getByRole("button", { name: "Profiel bekijken" }).click();
+    await expect(page.getByRole("dialog")).toContainText("Krachttraining");
+  });
 });

@@ -15,7 +15,7 @@ export type Goal = {
 };
 export type GoalSummary = Pick<
   Goal,
-  "id" | "name" | "description" | "deadline" | "archived"
+  "id" | "name" | "description" | "deadline" | "archived" | "created_at"
 >;
 export type GoalDetails = {
   name: string;
@@ -37,7 +37,7 @@ export async function goals(id: string, archived: boolean, offset: number) {
     (await result(
       backend()
         .from("goals")
-        .select("id,name,description,deadline,archived")
+        .select("id,name,description,deadline,archived,created_at")
         .eq("owner_id", id)
         .eq("archived", archived)
         .order("created_at", { ascending: false })
@@ -45,6 +45,30 @@ export async function goals(id: string, archived: boolean, offset: number) {
         .range(offset, offset + 24),
     )) ?? []
   );
+}
+
+export async function goalCounts(id: string, today: string) {
+  const base = (archived = false) =>
+    backend()
+      .from("goals")
+      .select("id", { count: "exact", head: true })
+      .eq("owner_id", id)
+      .eq("archived", archived);
+  const [active, dueToday, overdue, archived] = await Promise.all([
+    base(),
+    base().eq("deadline", today),
+    base().lt("deadline", today),
+    base(true),
+  ]);
+  for (const response of [active, dueToday, overdue, archived]) {
+    if (response.error) throw response.error;
+  }
+  return {
+    active: active.count,
+    dueToday: dueToday.count,
+    overdue: overdue.count,
+    archived: archived.count,
+  };
 }
 
 export function saveGoal(value: GoalDetails, id?: string) {

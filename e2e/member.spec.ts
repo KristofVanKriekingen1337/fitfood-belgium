@@ -2076,29 +2076,51 @@ test("archives outgoing requests cancelled from Connections and Find trainers", 
   await expect(cards).toHaveCount(2);
 });
 
-test("creates and edits goals using only a title, description and deadline", async ({
-  page,
-}) => {
+for (const theme of ["basic", "fancy"] as const) {
+  test.describe(theme + " goals", () => {
+    test.use({ diaryTheme: theme });
+    test("creates and edits goals using only a title, description and deadline", async ({
+      page,
+    }) => {
+      await exerciseGoals(page, theme);
+    });
+  });
+}
+async function exerciseGoals(page: Page, theme: "basic" | "fancy") {
   const legacy: GoalSummary = {
     id: "45000000-0000-4000-8000-000000000031",
     name: "Earlier pull-up goal",
+    created_at: "2026-03-01T10:00:00Z",
     description: null,
     deadline: null,
     archived: false,
   };
   const newId = "45000000-0000-4000-8000-000000000032";
   const rows = new Map([[legacy.id, legacy]]);
+  await page.clock.setFixedTime(new Date("2026-06-02T12:00:00Z"));
   await page.route("**/rest/v1/goals**", async (route) => {
     const request = route.request();
     const headers = { "access-control-allow-origin": "*" };
     if (request.method() === "OPTIONS") return route.fallback();
-    if (request.method() === "GET") {
-      return route.fulfill({ json: [...rows.values()], headers });
+    const filters = new URL(request.url()).searchParams;
+    const matching = [...rows.values()].filter(
+      (row) => row.archived === (filters.get("archived") === "eq.true"),
+    );
+    if (request.method() === "HEAD") {
+      return route.fulfill({
+        headers: {
+          ...headers,
+          "access-control-expose-headers": "content-range",
+          "content-range":
+            "*/" + (filters.has("deadline") ? 0 : matching.length),
+        },
+      });
     }
-    const id =
-      new URL(request.url()).searchParams.get("id")?.replace(/^eq\./, "") ??
-      newId;
+    if (request.method() === "GET")
+      return route.fulfill({ json: matching, headers });
+    const id = filters.get("id")?.replace(/^eq\./, "") ?? newId;
     rows.set(id, {
+      created_at: "2026-03-01T10:00:00Z",
       archived: false,
       ...rows.get(id),
       ...request.postDataJSON(),
@@ -2136,7 +2158,7 @@ test("creates and edits goals using only a title, description and deadline", asy
   await expect(
     page.getByRole("heading", { name: "Reach my weight goal" }),
   ).toBeVisible();
-  await expect(page.locator("time")).toHaveAttribute("datetime", "2027-06-04");
+  await expect(page.locator('time[datetime="2027-06-04"]')).toBeVisible();
   const earlier = page.getByRole("article").filter({ hasText: legacy.name });
   await earlier.getByRole("button", { name: "Edit" }).click();
   await expect(title).toHaveValue(legacy.name);
@@ -2153,7 +2175,91 @@ test("creates and edits goals using only a title, description and deadline", asy
     deadline: "2027-07-04",
   });
   await expect(earlier.getByText("Complete 3×12 pull-ups.")).toBeVisible();
-  await expect(page.getByRole("progressbar")).toHaveCount(0);
+  await expect(page.getByRole("progressbar")).toHaveCount(
+    theme === "basic" ? 0 : 2,
+  );
+  if (theme === "fancy") {
+    await expect(
+      page.getByRole("button", { name: "Active goals (2)" }),
+    ).toBeVisible();
+    await expect(earlier.getByRole("progressbar")).toHaveAccessibleName(
+      "Time elapsed · " + legacy.name,
+    );
+    const audit = await new AxeBuilder({ page })
+      .include(".fancy-goals")
+      .analyze();
+    expect(audit.violations).toEqual([]);
+    await earlier.getByRole("button", { name: "Archive goal" }).press("Enter");
+    await page.getByRole("button", { name: "Archived goals (1)" }).click();
+    await earlier.getByRole("button", { name: "Restore goal" }).click();
+    await expect(
+      page.getByRole("button", { name: "Active goals (2)" }),
+    ).toBeVisible();
+  }
+}
+
+test.describe("Dutch Fancy goals", () => {
+  test.use({ language: "nl", diaryTheme: "fancy", reducedMotion: "reduce" });
+  test("shows local deadlines and counts beyond the current page", async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(new Date("2026-03-28T23:30:00Z"));
+    await page.route("**/rest/v1/goals**", async (route) => {
+      const request = route.request();
+      if (request.method() === "OPTIONS") return route.fallback();
+      const filters = new URL(request.url()).searchParams;
+      const headers = {
+        "access-control-allow-origin": "*",
+        "access-control-expose-headers": "content-range",
+      };
+      if (request.method() === "HEAD") {
+        const total =
+          filters.get("archived") === "eq.true"
+            ? 4
+            : filters.get("deadline") === "eq.2026-03-29"
+              ? 2
+              : filters.get("deadline") === "lt.2026-03-29"
+                ? 3
+                : 26;
+        return route.fulfill({
+          headers: { ...headers, "content-range": "*/" + total },
+        });
+      }
+      return route.fulfill({
+        headers,
+        json: ["2026-03-29", "2026-03-28", null].map((deadline, index) => ({
+          deadline,
+          id: String(index),
+          name: "Doel " + index,
+          created_at: "2026-03-01T10:00:00Z",
+          archived: false,
+        })),
+      });
+    });
+    await page.goto("./#/goals");
+    await expect(
+      page.getByRole("button", { name: "Actieve doelen (26)" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Gearchiveerde doelen (4)" }),
+    ).toBeVisible();
+    await expect(page.locator(".goal-tiles dd")).toHaveText([
+      "26",
+      "2",
+      "3",
+      "4",
+    ]);
+    await expect(page.locator(".goal-status")).toHaveText([
+      "Deadline vandaag",
+      "Verlopen",
+      "Geen deadline",
+    ]);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  });
 });
 
 test("confirms account deletion from Profile and handles a stale session", async ({

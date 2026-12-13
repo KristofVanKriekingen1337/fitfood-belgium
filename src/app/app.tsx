@@ -299,7 +299,16 @@ function SignedIn({
             path="progress"
             element={<ReportsPage profile={profile.data} theme={theme} />}
           />
-          <Route path="goals" element={<GoalsPage id={id} />} />
+          <Route
+            path="goals"
+            element={
+              <GoalsPage
+                id={id}
+                theme={theme}
+                timezone={profile.data.timezone}
+              />
+            }
+          />
           <Route path="achievements" element={<AchievementsPage id={id} />} />
           <Route
             path="privacy"

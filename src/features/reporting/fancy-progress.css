@@ -1,0 +1,211 @@
+:root:has(.fancy-progress) {
+  background:
+    radial-gradient(ellipse at 86% 0%, #23204988, transparent 36rem),
+    radial-gradient(ellipse at left bottom, #18381d88, transparent 26rem),
+    #070c19;
+}
+.fancy-progress {
+  --card: #10172b;
+  --secondary: #202944;
+  --border: #394360;
+  --field-border: #75809b;
+  --muted: #c0c9df;
+  grid-template-columns: minmax(0, 1fr);
+  container-type: inline-size;
+  isolation: isolate;
+}
+.fancy-progress::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto auto;
+  width: 55%;
+  height: 12rem;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse 75% 118% at 105% 110%,
+      transparent 99%,
+      #77f91a80 100%,
+      #6dff0124 111%,
+      transparent 128%
+    ),
+    radial-gradient(
+      ellipse 70% 130% at 84% 120%,
+      transparent 99%,
+      #9f46f44d 100%,
+      transparent 115%
+    );
+  mask-image: linear-gradient(to bottom, black 35%, transparent);
+}
+.fancy-progress .fancy-title > svg,
+.report-summary svg,
+.fancy-progress .panel > p > svg {
+  width: clamp(2rem, 5vw, 3.3rem);
+  height: auto;
+  flex: none;
+  color: var(--primary);
+  filter: drop-shadow(0 0 9px #79ff014d);
+}
+.fancy-progress .page-heading p {
+  margin-top: 0.3rem;
+}
+.fancy-progress .panel,
+.fancy-progress > .filter-fields,
+.fancy-progress .search-bar {
+  padding: var(--fancy-pad);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: linear-gradient(145deg, #161f39, var(--card) 64%, #10152a);
+}
+.fancy-progress .filter-fields {
+  margin: 0;
+  gap: 1rem;
+}
+.fancy-progress .field :is(input, select),
+.report-tabs .button {
+  background: #080e1f;
+}
+.fancy-progress .report-tabs .button {
+  padding-inline: 1.35rem;
+  border-radius: 0.8rem;
+}
+.fancy-progress .button.button-outline[aria-pressed="true"] {
+  color: #060c02;
+  background: linear-gradient(115deg, var(--primary-glow), var(--primary));
+  box-shadow: 0 0 18px #76ff0126;
+}
+.fancy-progress .report-dashboard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  background:
+    linear-gradient(125deg, #101b28, #0c1224 45%, #15132d) padding-box,
+    linear-gradient(
+        135deg,
+        #83ef38,
+        var(--border) 32%,
+        var(--border) 66%,
+        var(--accent)
+      )
+      border-box;
+  border-color: transparent;
+}
+.report-content {
+  min-width: 0;
+  align-self: center;
+}
+.report-content details {
+  overflow-x: auto;
+  padding: 0.45rem;
+}
+.report-summary {
+  border-radius: 0.85rem;
+  border: 1px solid var(--border);
+  padding: 1rem;
+  background: linear-gradient(145deg, #080e1f, #10182a);
+  overflow-wrap: anywhere;
+}
+.report-summary h2,
+.fancy-progress .panel.form-stack > p {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+.report-summary svg,
+.fancy-progress .panel > p > svg {
+  width: 1.55rem;
+}
+.report-summary dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+  gap: 0.9rem;
+  margin-top: 1rem;
+}
+.report-summary dl div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: end;
+  border-top: 1px solid var(--border);
+  padding-top: 0.75rem;
+}
+.report-summary dt,
+.report-summary small {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.report-summary dd {
+  font-weight: 750;
+  font-size: 1.45rem;
+  letter-spacing: -0.03em;
+}
+.report-summary dd span {
+  font-size: 1rem;
+}
+.report-summary small {
+  display: block;
+  color: var(--warning);
+  letter-spacing: normal;
+}
+.fancy-progress .panel-empty svg {
+  color: var(--accent-light);
+}
+.fancy-progress .page-stack {
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+@container (min-width:47rem) {
+  .report-dashboard.panel {
+    grid-template-columns: 13rem minmax(0, 1fr);
+  }
+  .fancy-progress .filter-fields {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-template-columns: none;
+  }
+  .fancy-progress .panel.form-stack:has(.choice-list) {
+    grid-template-columns: 13rem minmax(0, 1fr);
+    align-items: start;
+  }
+  .fancy-progress .panel.form-stack:has(.choice-list) > p {
+    flex-direction: column;
+    align-items: start;
+    padding: 1rem;
+    line-height: 1.65;
+  }
+  .fancy-progress .panel:has(.choice-list) > p > svg {
+    width: 3rem;
+    color: var(--accent-light);
+  }
+}
+@container (max-width:36rem) {
+  .report-tabs .button {
+    flex: 1 1 auto;
+  }
+  .fancy-progress .report-tabs .button {
+    padding-inline: 0.6rem;
+  }
+  .fancy-progress .filter-fields {
+    gap: 0.65rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fancy-progress .filter-fields > .field:last-child:nth-child(odd) {
+    grid-column: 1/-1;
+  }
+  .fancy-progress .field :is(input, select) {
+    padding-inline: 0.4rem;
+    font-size: 0.875rem;
+  }
+  .fancy-progress .field select {
+    padding-right: 1.65rem;
+  }
+  .fancy-progress .report-plot {
+    height: 15rem;
+    font-size: 0.78rem;
+  }
+}
+@container (max-width:21rem) {
+  .fancy-progress .filter-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

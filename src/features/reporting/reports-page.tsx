@@ -1,5 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { Award } from "lucide-react";
+import {
+  Award,
+  ChartNoAxesColumnIncreasing,
+  Dumbbell,
+  Scale,
+  Utensils,
+} from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
@@ -17,14 +23,23 @@ import { datePresets, groupNutrition, periodStart } from "./model";
 import type { DatePreset, Group } from "./model";
 import { ReportChart } from "./report-chart";
 
+import type { AppearanceTheme } from "@/shared/appearance-theme";
+import { NutritionSummary, TrainingSummary } from "./report-summary";
+import "./fancy-progress.css";
+
+const icons = { nutrition: Utensils, training: Dumbbell, body: Scale };
+
 export function ReportsPage({
   profile,
   coaching,
+  theme,
 }: {
   profile: Profile;
+  theme?: AppearanceTheme;
   coaching?: CoachingReport;
 }) {
   const { t, i18n } = useTranslation();
+  const fancy = theme === "fancy" && !coaching;
   const today = localDay(profile.timezone);
   const id = profile.user_id;
   const [search, setSearch] = useSearchParams();
@@ -78,29 +93,46 @@ export function ReportsPage({
     timeZone: "UTC",
   });
 
+  const nutritionUnit =
+    metric === "water" ? "ml" : metric === "kcal" ? "kcal" : "g";
   return (
-    <div className="page-stack">
-      <header className="page-heading">
-        <h1>
-          {t(coaching && tab === "body" ? "reporting.body" : "reporting.title")}
-        </h1>
-        {!coaching && <p>{t("reporting.subtitle")}</p>}
+    <div
+      className={
+        fancy ? "page-stack fancy-workspace fancy-progress" : "page-stack"
+      }
+    >
+      <header className={fancy ? "page-heading fancy-title" : "page-heading"}>
+        {fancy && (
+          <ChartNoAxesColumnIncreasing strokeWidth={3.5} aria-hidden="true" />
+        )}
+        <div>
+          <h1>
+            {t(
+              coaching && tab === "body" ? "reporting.body" : "reporting.title",
+            )}
+          </h1>
+          {!coaching && <p>{t("reporting.subtitle")}</p>}
+        </div>
       </header>
       {(!coaching || tab !== "body") && (
-        <div className="actions">
+        <div className={fancy ? "actions report-tabs" : "actions"}>
           {(coaching
             ? (["nutrition", "training"] as const)
             : (["nutrition", "training", "body"] as const)
-          ).map((value) => (
-            <Button
-              variant="outline"
-              aria-pressed={tab === value}
-              onClick={() => setSearch({ tab: value }, { replace: true })}
-              key={value}
-            >
-              {t("reporting." + value)}
-            </Button>
-          ))}
+          ).map((value) => {
+            const Icon = icons[value];
+            return (
+              <Button
+                variant="outline"
+                aria-pressed={tab === value}
+                onClick={() => setSearch({ tab: value }, { replace: true })}
+                key={value}
+              >
+                {fancy && <Icon size={20} aria-hidden="true" />}
+                {t("reporting." + value)}
+              </Button>
+            );
+          })}
         </div>
       )}
       <div className="panel filter-fields">
@@ -210,8 +242,17 @@ export function ReportsPage({
             <ReportChart
               rows={groupNutrition(nutrition.data, group, aggregation)}
               mode={chart}
-              unit={
-                metric === "water" ? "ml" : metric === "kcal" ? "kcal" : "g"
+              unit={nutritionUnit}
+              summary={
+                fancy && (
+                  <NutritionSummary
+                    days={nutrition.data}
+                    unit={nutritionUnit}
+                    title={t(
+                      metric === "water" ? "nutrition.water" : "food." + metric,
+                    )}
+                  />
+                )
               }
               target
               diaryPath={
@@ -238,7 +279,10 @@ export function ReportsPage({
             </div>
           ) : (
             <div className="panel form-stack">
-              <p>{t("reporting.firstExercise")}</p>
+              <p>
+                {fancy && <Dumbbell aria-hidden="true" />}
+                {t("reporting.firstExercise")}
+              </p>
               <ExercisePicker
                 owner={id}
                 queryScope={coaching ? key : undefined}
@@ -329,6 +373,7 @@ export function ReportsPage({
               })}
               mode={chart}
               unit={unit.label}
+              summary={fancy && <TrainingSummary days={training.data} />}
               target={!best}
             />
           )}
@@ -336,6 +381,7 @@ export function ReportsPage({
       )}
       {valid && tab === "body" && (
         <BodyPanel
+          fancy={fancy}
           profile={profile}
           from={from}
           to={to}

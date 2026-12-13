@@ -71,3 +71,36 @@ export function groupNutrition(
     partial: values.some((value) => value.partial),
   }));
 }
+
+export function nutritionSummary(days: NutritionDay[]) {
+  const values = days.flatMap((day) =>
+    day.actual === null ? [] : [day.actual],
+  );
+  return {
+    average: values.length
+      ? values.reduce((sum, value) => sum + value, 0) / values.length
+      : null,
+    count: values.length,
+    partial: days.some((day) => day.partial),
+    target: days.at(-1)?.target ?? null,
+  };
+}
+
+export function trainingSummary(days: { completed_sets: number }[]) {
+  return {
+    sets: days.reduce((sum, row) => sum + row.completed_sets, 0),
+    active: days.filter((row) => row.completed_sets > 0).length,
+  };
+}
+
+export function bodySummary(rows: { actual: number }[]) {
+  const latest = rows.at(-1)?.actual ?? null;
+  const first = rows[0]?.actual;
+  return {
+    latest,
+    change:
+      rows.length > 1 && first !== undefined && latest !== null
+        ? latest - first
+        : null,
+  };
+}

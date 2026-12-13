@@ -28,7 +28,7 @@ Review the [release backlog](BACKLOG.md#implementation-status) before a public l
 
 The Pages workflow waits for GitHub to list the uploaded build before publishing. The publishing step requests cancellation if the deployment is still pending after three minutes. A failed publishing step includes a run summary and uses GitHub Actions notifications according to the operator's GitHub notification settings.
 
-Apply the coaching info, video feedback and coaching conversations migrations before deploying a Pages build that includes those screens. Each migration adds protected tables and extends the existing personal data export.
+Apply the coaching info, video feedback, coaching conversations and trainee dashboards migrations before deploying a Pages build that includes those screens. Each migration adds protected tables and extends the existing personal data export.
 Apply the trainee roster and video notifications migration before deploying the My Trainees and notification screens.
 
 Supabase's default confirmation and recovery links use PKCE and should be opened in the browser that requested the email. If your project supports editing Auth email templates, the templates in `supabase/templates/` support confirmation and recovery across browsers. New Free projects need custom SMTP to edit Auth templates or send Auth email to users outside the project team. [Supabase email templates](https://supabase.com/changelog/46599-changes-to-email-template-customisation-on-free-tier) · [Supabase SMTP](https://supabase.com/docs/guides/auth/auth-smtp)

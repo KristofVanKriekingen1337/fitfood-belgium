@@ -2,11 +2,17 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
 const sections = [
-  { id: "overview", path: "", label: "coaching.traineeOverview" },
+  { id: "overview", path: "", label: "coaching.dash.overview" },
   { id: "progress", path: "/progress", label: "reporting.title" },
+  { id: "training", path: "?tab=training", label: "reporting.training" },
+  { id: "nutrition", path: "?tab=nutrition", label: "reporting.nutrition" },
   { id: "body", path: "/progress?tab=body", label: "reporting.body" },
+  {
+    id: "goalsHabits",
+    path: "?tab=goalsHabits",
+    label: "coaching.dash.goalsHabits",
+  },
   { id: "chat", path: "?tab=chat", label: "coaching.conversation" },
-  { id: "videos", path: "?tab=videos", label: "coaching.videoFeedback" },
   { id: "notes", path: "?tab=notes", label: "coaching.notes" },
 ] as const;
 
@@ -15,7 +21,7 @@ export function TraineeNavigation({
   active,
 }: {
   relationship: string;
-  active: (typeof sections)[number]["id"];
+  active: string;
 }) {
   const { t } = useTranslation();
   return (

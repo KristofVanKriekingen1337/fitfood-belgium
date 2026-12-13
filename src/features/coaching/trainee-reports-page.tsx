@@ -5,6 +5,8 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { ReportsPage } from "@/features/reporting/reports-page";
 import { Button, Notice, Spinner } from "@/shared/ui";
 import { coachingProfile } from "./api";
+import { Identity } from "./trainee-card";
+import "./trainees.css";
 import { TraineeNavigation } from "./trainee-navigation";
 
 export function TraineeReportsPage({ actor }: { actor: string }) {
@@ -47,17 +49,21 @@ export function TraineeReportsPage({ actor }: { actor: string }) {
     );
 
   return (
-    <div className="page-stack">
+    <div className="page-stack td-page">
       <Link className="text-link" to="/my-trainees">
         {t("coaching.myTrainees")}
       </Link>
-      <Notice>{t("coaching.viewing", { name: profile.display_name })}</Notice>
+      <div className="td-head">
+        <Identity name={profile.display_name} />
+        <Notice>{t("coaching.viewing", { name: profile.display_name })}</Notice>
+      </div>
       <TraineeNavigation
         relationship={relation}
         active={search.get("tab") === "body" ? "body" : "progress"}
       />
       <ReportsPage
         key={relation}
+        theme="fancy"
         profile={profile}
         coaching={{ actor, relation }}
       />

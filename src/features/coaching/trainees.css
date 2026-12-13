@@ -1,0 +1,339 @@
+:root:has(.td-page) {
+  background:
+    radial-gradient(ellipse at 70% 0%, #49217760, transparent 36rem), #070914;
+}
+.td-page,
+.td-drawer {
+  --card: #15162a;
+  --border: #43415d;
+  --field-border: #83819d;
+  --muted: #c5c6db;
+  --secondary: #302a49;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.td-page {
+  grid-template-columns: minmax(0, 1fr);
+  container-type: inline-size;
+}
+.td-page .page-heading h1 {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  font-family: inherit;
+  font-size: clamp(2rem, 3vw, 2.7rem);
+  line-height: 1.15;
+}
+.td-page h1 > svg {
+  color: var(--primary);
+  width: 1.25em;
+  height: 1.25em;
+}
+.td-page .page-heading p {
+  margin-top: 0.35rem;
+  color: var(--muted);
+}
+.td-filter,
+.td-line {
+  display: flex;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+  align-items: end;
+}
+.td-filter > .field {
+  flex: 1 1 18rem;
+}
+.td-filter input {
+  min-height: 3.1rem;
+  background: #111322cc;
+}
+.td-page .button,
+.td-drawer .button {
+  border-radius: 0.7rem;
+}
+.td-page .button.button-outline[aria-pressed="true"],
+.td-sections .button.button-outline[aria-pressed="true"],
+.td-page .button.trainee-section[aria-current="page"] {
+  background: var(--primary);
+  color: #091109;
+  border-color: transparent;
+}
+.td-grid,
+.td-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.15rem;
+  align-items: stretch;
+}
+.td-overview {
+  align-items: start;
+}
+.td-overview > .coach-layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+.td-card,
+.td-page .panel {
+  border: 1px solid #484160;
+  border-radius: 1rem;
+  background: linear-gradient(145deg, #282341 0%, #19192e 30%, #0e0f20 88%);
+  box-shadow: 0 12px 25px #03041438;
+}
+.td-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1.05rem;
+  padding: clamp(0.85rem, 1.35vw, 1.3rem);
+  container-type: inline-size;
+}
+.td-head,
+.td-goal > div,
+.td-buttons,
+.td-values {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+.td-head {
+  flex-wrap: wrap;
+}
+.td-head h2 {
+  flex: 1;
+  min-width: 5rem;
+  line-height: 1.25;
+  font-size: 1.16rem;
+  font-family: inherit;
+}
+.td-head a:hover {
+  text-decoration: underline;
+}
+.td-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 3.5rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #54306d, #24183f);
+  border: 1px solid #61437e;
+  color: #fff;
+  font-size: 1.18rem;
+  font-weight: 750;
+}
+.td-status {
+  font-size: 0.77rem;
+  border-radius: 99px;
+  color: var(--primary);
+  padding: 0.28rem 0.65rem;
+  background: #11151e;
+  border: 1px solid #74973e;
+  font-weight: 650;
+}
+.td-status::before {
+  content: "";
+  display: inline-block;
+  width: 0.55em;
+  height: 0.55em;
+  margin-right: 0.45em;
+  border-radius: 50%;
+  background: currentColor;
+}
+.td-status.inactive {
+  color: #dfbaff;
+  border-color: #ac70da;
+}
+.td-stats {
+  display: grid;
+  gap: 0.62rem;
+}
+.td-values {
+  background: linear-gradient(105deg, #382c506e, #27284099);
+  border-radius: 0.85rem;
+  border: 1px solid #6f5c862f;
+  padding: 0.85rem 0;
+  align-items: stretch;
+  gap: 0;
+}
+.td-values > div {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  padding: 0 0.32rem;
+  font-size: 0.81rem;
+  line-height: 1.3;
+}
+.td-values > div + div {
+  border-left: 1px solid #534568;
+}
+.td-values svg {
+  color: #db94ff;
+  margin: auto;
+  display: block;
+}
+.td-values > div:nth-child(2) svg {
+  color: var(--primary);
+}
+.td-values strong,
+.td-values small {
+  display: block;
+}
+.td-values strong {
+  font-size: 1rem;
+  margin: 0.36rem 0 0.1rem;
+}
+.td-values small {
+  color: var(--muted);
+  font-size: 0.74rem;
+  margin-top: 0.18rem;
+}
+.td-goal > div {
+  justify-content: space-between;
+}
+.td-goal progress {
+  display: block;
+  width: 100%;
+  height: 0.85rem;
+  accent-color: var(--primary);
+  margin: 0.6rem 0;
+  border-radius: 1rem;
+  overflow: hidden;
+  border: none;
+  background: #33344a;
+}
+.td-goal progress::-webkit-progress-bar {
+  background: #33344a;
+}
+.td-goal progress::-webkit-progress-value {
+  background: linear-gradient(90deg, #84ed04, #beff17);
+  border-radius: 1rem;
+}
+.td-empty {
+  text-align: left;
+  justify-self: start;
+  font-size: 0.9rem;
+}
+.td-buttons {
+  margin-top: auto;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.td-buttons .button {
+  flex: auto;
+  font-size: 0.82rem;
+  padding: 0.57rem 0.45rem;
+  gap: 0.4rem;
+  line-height: 1.15;
+  min-height: 2.55rem;
+}
+.td-buttons svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+.td-buttons .button:last-child {
+  background: linear-gradient(135deg, #411b65, #622299);
+  border-color: #b964ee;
+  color: white;
+}
+.td-buttons b {
+  background: #a146e2;
+  color: white;
+  border-radius: 2rem;
+  padding: 0.24rem 0.4rem;
+}
+.td-drawer {
+  margin: 0 0 0 auto;
+  background: linear-gradient(140deg, #201932, #101222 35%);
+  width: min(43rem, 100%);
+  height: 100dvh;
+  max-height: 100dvh;
+  max-width: 100%;
+  color: #fff;
+  border: 0;
+  border-left: 1px solid var(--border);
+  padding: clamp(0.85rem, 3vw, 1.65rem);
+  overscroll-behavior: contain;
+}
+.td-drawer::backdrop {
+  background: #030411b5;
+  backdrop-filter: blur(3px);
+}
+.td-drawer > .heading-actions,
+.td-sections {
+  margin-bottom: 1.1rem;
+}
+.td-drawer .td-slot {
+  padding: 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 0.8rem;
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+  background: #201f35;
+}
+.td-line > * {
+  min-width: 0;
+  flex: 1 1 11rem;
+}
+.td-drawer select,
+.td-drawer input {
+  min-width: 0;
+  max-width: 100%;
+}
+.td-save {
+  position: sticky;
+  bottom: -1rem;
+  background: #101222;
+  padding: 0.9rem 0;
+  z-index: 2;
+}
+@container (min-width:46rem) {
+  .td-grid,
+  .td-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (min-width:68rem) {
+  .td-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container (max-width:21rem) {
+  .td-head .td-avatar {
+    width: 2.7rem;
+  }
+  .td-head h2 {
+    font-size: 1rem;
+  }
+  .td-buttons .button {
+    font-size: 0.78rem;
+    padding-inline: 0.35rem;
+  }
+  .td-buttons svg {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
+  .td-sections .button,
+  .td-filter .button {
+    padding: 0.55rem 0.65rem;
+    font-size: 0.85rem;
+  }
+  .td-page .trainee-section {
+    flex: auto;
+    font-size: 0.86rem;
+  }
+}
+.td-page .trainee-section,
+.td-filter .button,
+.td-sections .button {
+  transition: none;
+}
+.td-save {
+  bottom: 0;
+}
+.td-drawer .td-save {
+  border-top: 1px solid var(--border);
+}
+.td-drawer .td-line select {
+  width: 100%;
+}

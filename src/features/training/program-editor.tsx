@@ -44,6 +44,8 @@ export function ProgramEditor({
   id,
   current,
   imperial,
+  persist,
+  queryScope = [],
   suggestedExercise,
   fancy = false,
   onSaved,
@@ -52,6 +54,12 @@ export function ProgramEditor({
   id: string;
   current?: Program;
   imperial: boolean;
+  queryScope?: string[];
+  persist?: (
+    name: string,
+    description: string,
+    templates: Template[],
+  ) => Promise<unknown>;
   suggestedExercise?: Exercise;
   fancy?: boolean;
   onSaved: () => Promise<void>;
@@ -75,7 +83,8 @@ export function ProgramEditor({
     ),
   ].sort();
   const query = useQuery({
-    queryKey: ["exercises", id, "program", ids],
+    queryKey: [...queryScope, "exercises", id, "program", ids],
+    gcTime: queryScope.length ? 0 : undefined,
     queryFn: () => exerciseRecords(id, ids),
     enabled: ids.length > 0,
   });
@@ -86,7 +95,10 @@ export function ProgramEditor({
     }: {
       name: string;
       description: string;
-    }) => saveProgram(name, description, templates, current?.id),
+    }) =>
+      persist
+        ? persist(name, description, templates)
+        : saveProgram(name, description, templates, current?.id),
     onSuccess: async () => {
       await onSaved();
       onClose();
@@ -568,6 +580,7 @@ export function ProgramEditor({
               )}
               {!fancy && picking === template.id && (
                 <ExercisePicker
+                  queryScope={queryScope}
                   owner={id}
                   onPick={(exercise) => addExercise(template, exercise)}
                 />
@@ -626,6 +639,7 @@ export function ProgramEditor({
               </Select>
             )}
             <ExercisePicker
+              queryScope={queryScope}
               owner={id}
               fancy
               disabled={mutation.isPending || pickingFor.exercises.length >= 40}

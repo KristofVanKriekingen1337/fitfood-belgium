@@ -32,6 +32,7 @@ export type PrivateNote = {
   relationship_id: string;
   author_id: string;
   body: string;
+  edited_at?: string | null;
   created_at: string;
 };
 export type Notification = {

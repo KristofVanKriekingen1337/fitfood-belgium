@@ -13,7 +13,7 @@ import {
 import { FeedbackError, MyCoachingInfo } from "./coaching-info";
 import { Conversation } from "./conversation";
 
-function SharedClips({
+export function SharedClips({
   actor,
   relationship,
   path,

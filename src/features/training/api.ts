@@ -140,11 +140,17 @@ export function saveExercise(
   );
 }
 
-export async function programs(id: string, archived = false, offset = 0) {
+export async function programs(
+  id: string,
+  archived = false,
+  offset = 0,
+  assignedBy?: string,
+) {
   const query = backend()
     .from("training_programs")
     .select("*")
     .eq("owner_id", id);
+  if (assignedBy) query.eq("assigned_by", assignedBy);
   return (
     (await result(
       (archived

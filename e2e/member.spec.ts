@@ -2912,3 +2912,121 @@ for (const language of ["en", "nl"] as const) {
     });
   });
 }
+
+for (const language of ["en", "nl"] as const) {
+  test.describe("Fancy achievement collection " + language, () => {
+    test.use({ diaryTheme: "fancy", language, reducedMotion: "reduce" });
+    test("opts in, filters earned badges and opts out", async ({
+      page,
+      browserName,
+    }) => {
+      const nl = language === "nl";
+      let enabled = false;
+      const rows = [
+        ["ten_habit_days", 7, 10, 50],
+        ["first_meal", 2, 1, 25],
+        ["first_program", 1, 1, 25],
+        ["first_workout", 12, 1, 25],
+        ["ten_workouts", 12, 10, 75],
+        ["hundred_workouts", 12, 100, 200],
+      ] as const;
+      await page.route(
+        /\/rest\/v1\/rpc\/(gamification_enabled|set_gamification|my_achievements)$/,
+        async (route) => {
+          const req = route.request();
+          if (req.method() === "OPTIONS") return route.fallback();
+          const headers = { "access-control-allow-origin": "*" };
+          if (req.url().endsWith("set_gamification")) {
+            enabled = req.postDataJSON().p_enabled;
+            return route.fulfill({ status: 204, headers });
+          }
+          if (req.url().endsWith("gamification_enabled"))
+            return route.fulfill({ headers, json: enabled });
+          expect(enabled).toBe(true);
+          return route.fulfill({
+            headers,
+            json: rows.map(([id, progress, threshold, points]) => ({
+              id,
+              progress,
+              threshold,
+              points,
+              unlocked: progress >= threshold,
+              earned_xp: progress >= threshold ? points : 0,
+            })),
+          });
+        },
+      );
+      await page.goto("./#/achievements");
+      const enable = page.getByRole("button", {
+        name: nl ? "Prestaties inschakelen" : "Enable achievements",
+      });
+      await enable.press("Enter");
+      await expect(
+        page.getByRole("heading", { name: nl ? "Niveau 2" : "Level 2" }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("progressbar", {
+          name: nl ? "Voortgang per niveau" : "Level progress",
+        }),
+      ).toHaveAttribute("value", "50");
+      const cards = page.getByRole("article");
+      await expect(cards).toHaveCount(6);
+
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      if (browserName === "chromium") {
+        const audit = await new AxeBuilder({ page })
+          .include(".fancy-achievements")
+          .analyze();
+        expect(audit.violations).toEqual([]);
+      }
+      await page
+        .getByRole("button", {
+          name: nl ? "Vergrendeld (2)" : "Locked (2)",
+          exact: true,
+        })
+        .press("Space");
+      await expect(cards).toHaveCount(2);
+      await expect(cards.first()).toContainText("7 / 10");
+      await page
+        .getByRole("button", {
+          name: nl ? "Ontgrendeld (4)" : "Unlocked (4)",
+          exact: true,
+        })
+        .click();
+      await expect(cards).toHaveCount(4);
+      await page
+        .getByRole("button", {
+          name: nl ? "Prestaties uitschakelen" : "Disable achievements",
+        })
+        .click();
+      await expect(enable).toBeVisible();
+      await expect(cards).toHaveCount(0);
+    });
+  });
+}
+
+test("Basic achievement collection retries a failed opt-in and keeps the original layout", async ({
+  page,
+}) => {
+  let attempts = 0;
+  const headers = { "access-control-allow-origin": "*" };
+  await page.route("**/rpc/set_gamification", (route) => {
+    if (route.request().method() === "OPTIONS") return route.fallback();
+    expect(route.request().postDataJSON().p_enabled).toBe(true);
+    return route.fulfill({ headers, status: ++attempts === 1 ? 500 : 204 });
+  });
+  await page.route("**/rpc/gamification_enabled", (route) =>
+    route.request().method() === "OPTIONS"
+      ? route.fallback()
+      : route.fulfill({ headers, json: attempts === 2 }),
+  );
+  await page.goto("./#/achievements");
+  await page.getByRole("button", { name: "Enable achievements" }).click();
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("heading", { name: "Level 1" })).toBeVisible();
+  await expect(page.locator(".fancy-achievements")).toHaveCount(0);
+});

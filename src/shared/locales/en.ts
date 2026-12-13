@@ -123,7 +123,7 @@ export default {
     appearance: "Appearance",
     appearanceTheme: "Theme",
     appearanceThemeHelp:
-      "Choose how Profile, Food Diary, Daily Habits, Exercises, Training, Progress and Goals look across devices.",
+      "Choose how Profile, Food Diary, Daily Habits, Exercises, Training, Progress, Goals and Achievements look across devices.",
     appearanceThemeBasic: "Basic Theme",
     appearanceThemeFancy: "Fancy Theme",
     saveAppearanceTheme: "Save theme",

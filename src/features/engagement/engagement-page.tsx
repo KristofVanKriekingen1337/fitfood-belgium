@@ -30,6 +30,8 @@ import { localDay } from "@/features/nutrition/model";
 import type { AppearanceTheme } from "@/shared/appearance-theme";
 import { GoalOverview, GoalInfo } from "./fancy-goals";
 import "./fancy-goals.css";
+import { FancyAchievements, AchievementInvite } from "./fancy-achievements";
+import { achievementStats } from "./achievement-stats";
 
 const goalInput = z.object({
   name: z.string().trim().min(2).max(120),
@@ -382,7 +384,14 @@ export function GoalsPage({
   );
 }
 
-export function AchievementsPage({ id }: { id: string }) {
+export function AchievementsPage({
+  id,
+  theme,
+}: {
+  id: string;
+  theme: AppearanceTheme;
+}) {
+  const fancy = theme === "fancy";
   const { t } = useTranslation();
   const client = useQueryClient();
   const key = ["achievements", id];
@@ -391,16 +400,22 @@ export function AchievementsPage({ id }: { id: string }) {
     mutationFn: toggleGamification,
     onSuccess: () => client.invalidateQueries({ queryKey: key }),
   });
-  const xp =
-    query.data?.rows.reduce((sum, item) => sum + item.earned_xp, 0) ?? 0;
+  const stats = achievementStats(query.data?.rows ?? []);
   return (
-    <div className="page-stack">
+    <div
+      className={
+        fancy ? "page-stack fancy-workspace fancy-achievements" : "page-stack"
+      }
+    >
       <header className="page-heading heading-actions">
-        <div>
+        <div className={fancy ? "achievement-title" : undefined}>
           <h1>{t("engagement.achievements")}</h1>
+          {fancy && query.data?.enabled && (
+            <p>{t("engagement.achievementSubtitle")}</p>
+          )}
           {!query.data?.enabled && <p>{t("engagement.achievementsHelp")}</p>}
         </div>
-        {query.isSuccess && (
+        {query.isSuccess && (!fancy || query.data.enabled) && (
           <Button
             variant="outline"
             disabled={toggle.isPending}
@@ -415,47 +430,71 @@ export function AchievementsPage({ id }: { id: string }) {
       {(query.isError || toggle.isError) && (
         <div className="actions">
           <Notice tone="error">{t("common.error")}</Notice>
-          <Button variant="outline" onClick={() => void query.refetch()}>
+          <Button
+            variant="outline"
+            onClick={() =>
+              toggle.isError
+                ? toggle.mutate(toggle.variables)
+                : void query.refetch()
+            }
+          >
             {t("common.retry")}
           </Button>
         </div>
       )}
-      {query.data?.enabled && (
-        <>
-          <section className="panel achievement-heading heading-actions">
-            <h2>
-              {t("engagement.level", { level: 1 + Math.floor(xp / 100) })}
-            </h2>
-            <strong>{t("engagement.xp", { count: xp })}</strong>
-          </section>
-          <div className="achievement-grid">
-            {query.data.rows.map((item) => (
-              <article className="panel form-stack" key={item.id}>
-                {item.unlocked ? (
-                  <Award className="award-icon" size={23} aria-hidden="true" />
-                ) : (
-                  <LockKeyhole className="muted" size={23} aria-hidden="true" />
-                )}
-                <h2>{t("engagement." + item.id)}</h2>
-                <p className="muted">
-                  {t(
-                    item.unlocked ? "engagement.unlocked" : "engagement.locked",
-                  )}{" "}
-                  · {t("engagement.xp", { count: item.points })}
-                </p>
-                <progress
-                  aria-label={t("engagement.current")}
-                  value={Math.min(item.progress, item.threshold)}
-                  max={item.threshold}
-                />
-                <span className="muted">
-                  {Math.min(item.progress, item.threshold)} / {item.threshold}
-                </span>
-              </article>
-            ))}
-          </div>
-        </>
+      {fancy && query.isSuccess && !query.data.enabled && (
+        <AchievementInvite
+          pending={toggle.isPending}
+          enable={() => toggle.mutate(true)}
+        />
       )}
+      {query.data?.enabled &&
+        (fancy ? (
+          <FancyAchievements rows={query.data.rows} stats={stats} />
+        ) : (
+          <>
+            <section className="panel achievement-heading heading-actions">
+              <h2>{t("engagement.level", { level: stats.level })}</h2>
+              <strong>{t("engagement.xp", { count: stats.xp })}</strong>
+            </section>
+            <div className="achievement-grid">
+              {query.data.rows.map((item) => (
+                <article className="panel form-stack" key={item.id}>
+                  {item.unlocked ? (
+                    <Award
+                      className="award-icon"
+                      size={23}
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <LockKeyhole
+                      className="muted"
+                      size={23}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <h2>{t("engagement." + item.id)}</h2>
+                  <p className="muted">
+                    {t(
+                      item.unlocked
+                        ? "engagement.unlocked"
+                        : "engagement.locked",
+                    )}{" "}
+                    · {t("engagement.xp", { count: item.points })}
+                  </p>
+                  <progress
+                    aria-label={t("engagement.current")}
+                    value={Math.min(item.progress, item.threshold)}
+                    max={item.threshold}
+                  />
+                  <span className="muted">
+                    {Math.min(item.progress, item.threshold)} / {item.threshold}
+                  </span>
+                </article>
+              ))}
+            </div>
+          </>
+        ))}
     </div>
   );
 }

@@ -309,7 +309,10 @@ function SignedIn({
               />
             }
           />
-          <Route path="achievements" element={<AchievementsPage id={id} />} />
+          <Route
+            path="achievements"
+            element={<AchievementsPage id={id} theme={theme} />}
+          />
           <Route
             path="privacy"
             element={<Navigate to="/profile?tab=privacy" replace />}

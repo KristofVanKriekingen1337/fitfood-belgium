@@ -31,6 +31,27 @@ export const engagementEn = {
   archive: "Archive goal",
   restore: "Restore goal",
   achievements: "Achievements",
+  achievementSubtitle:
+    "Track your milestones and see how to earn your next badge.",
+  earnBadges: "Earn badges as you go",
+  optIn:
+    "Complete workouts, create meals and build habits to earn XP. Every {{xp}} XP adds a level.",
+  allBadges: "All",
+  levelProgress: "Level progress",
+  nextLevel: "{{xp}} XP to level {{level}}",
+  totalXp: "Total XP",
+  noBadges: "No achievements are available yet.",
+  noneEarned:
+    "Your first badge awaits. Check the locked badges to see how to earn it.",
+  allEarned: "You’ve unlocked every available badge.",
+  criteria: {
+    first_workout: "Complete your first workout.",
+    ten_workouts: "Complete {{count}} workouts.",
+    hundred_workouts: "Complete {{count}} workouts.",
+    first_meal: "Create your first reusable meal.",
+    first_program: "Create your first training program.",
+    ten_habit_days: "Log a habit on {{count}} different days.",
+  },
   achievementsHelp:
     "Turn on personal achievements to see milestones and experience points.",
   on: "Enable achievements",
@@ -81,6 +102,27 @@ export const engagementNl: typeof engagementEn = {
   archive: "Doel archiveren",
   restore: "Doel herstellen",
   achievements: "Prestaties",
+  achievementSubtitle:
+    "Volg je mijlpalen en ontdek hoe je je volgende badge verdient.",
+  earnBadges: "Verdien badges op je eigen tempo",
+  optIn:
+    "Rond trainingen af, maak maaltijden en bouw gewoontes op om XP te verdienen. Met elke {{xp}} XP stijg je een niveau.",
+  allBadges: "Alle",
+  levelProgress: "Voortgang per niveau",
+  nextLevel: "Nog {{xp}} XP tot niveau {{level}}",
+  totalXp: "Totale XP",
+  noBadges: "Er zijn nog geen prestaties beschikbaar.",
+  noneEarned:
+    "Bekijk de vergrendelde badges om te zien hoe je je eerste badge verdient.",
+  allEarned: "Je hebt alle beschikbare badges ontgrendeld.",
+  criteria: {
+    first_workout: "Rond je eerste training af.",
+    ten_workouts: "Rond {{count}} trainingen af.",
+    hundred_workouts: "Rond {{count}} trainingen af.",
+    first_meal: "Maak je eerste herbruikbare maaltijd.",
+    first_program: "Maak je eerste trainingsprogramma.",
+    ten_habit_days: "Registreer een gewoonte op {{count}} verschillende dagen.",
+  },
   achievementsHelp:
     "Schakel persoonlijke prestaties in om mijlpalen en ervaringspunten te zien.",
   on: "Prestaties inschakelen",

@@ -1,0 +1,279 @@
+:root:has(.fancy-achievements) {
+  background:
+    radial-gradient(ellipse at 86% 0%, #38276380, transparent 38rem),
+    radial-gradient(ellipse at left bottom, #18381d88, transparent 26rem),
+    #070c19;
+}
+.fancy-achievements {
+  --card: #141a2d;
+  --secondary: #353750;
+  --border: #343958;
+  --field-border: #727e99;
+  --muted: #c3cbde;
+  grid-template-columns: minmax(0, 1fr);
+  container-type: inline-size;
+}
+.achievement-title h1 {
+  font-family: inherit;
+  font-size: clamp(2rem, 3vw, 2.6rem);
+}
+.achievement-title p {
+  margin-top: 0.35rem;
+}
+.fancy-achievements .page-heading .button {
+  border-color: var(--field-border);
+  font-size: 0.92rem;
+}
+.fancy-achievements .badge-banner {
+  display: flex;
+  align-items: center;
+  gap: clamp(1rem, 3cqw, 2.3rem);
+  padding: clamp(1.3rem, 3cqw, 2.3rem);
+  border-color: #7950a8;
+  background:
+    radial-gradient(
+      ellipse 42% 200% at 105% 140%,
+      transparent 66%,
+      #c486ff26 66.5%,
+      transparent 74%,
+      #ba66fd20 74.5%,
+      transparent 85%
+    ),
+    radial-gradient(circle at 9% 50%, #8d46e859, transparent 14rem),
+    linear-gradient(115deg, #291943, #201938 62%, #312050);
+}
+.badge-emblem {
+  position: relative;
+  width: 7.6rem;
+  flex: none;
+  filter: drop-shadow(0 0.4rem 1.4rem #ae4eff6b);
+}
+.badge-emblem > svg {
+  position: absolute;
+  top: 3%;
+  right: -5%;
+  width: 1.35rem;
+  color: #f0d7ff;
+}
+.badge-emblem > svg:last-child {
+  top: 73%;
+  left: -6%;
+  width: 1rem;
+}
+.badge-gem {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 3.65rem;
+  aspect-ratio: 1;
+  clip-path: polygon(50% 0, 94% 24%, 94% 76%, 50% 100%, 6% 76%, 6% 24%);
+  background: linear-gradient(145deg, #fff, #d5a5ff 32%, #8b41f7 65%, #f0d8ff);
+}
+.badge-gem::before,
+.badge-gem::after {
+  content: "";
+  position: absolute;
+  clip-path: inherit;
+}
+.badge-gem::before {
+  inset: 4%;
+  background: conic-gradient(
+    #984aff,
+    #5d1baf,
+    #9f5aff,
+    #48218b,
+    #c88aff,
+    #984aff
+  );
+}
+.badge-gem::after {
+  inset: 12%;
+  background: linear-gradient(155deg, #b071ff, #7825ce 52%, #441a89);
+}
+.badge-gem svg {
+  position: relative;
+  z-index: 1;
+  width: 44%;
+  height: auto;
+  color: white;
+  filter: drop-shadow(0 2px 3px #370c79);
+}
+.badge-emblem .badge-gem {
+  width: 100%;
+}
+.badge-banner h2 {
+  font-size: clamp(1.65rem, 3cqw, 2.1rem);
+}
+.badge-banner p,
+.badge-card p,
+.badge-banner dt,
+.badge-card footer {
+  color: var(--muted);
+}
+.badge-level {
+  flex: 1;
+}
+.fancy-achievements progress {
+  display: block;
+  height: 0.55rem;
+}
+.fancy-achievements progress::-webkit-progress-value {
+  border-radius: 1rem;
+}
+.badge-level progress {
+  height: 0.8rem;
+  margin: 1rem 0 0.6rem;
+}
+.badge-banner dl,
+.badge-banner dt,
+.badge-card header,
+.badge-card footer div,
+.badge-card strong,
+.badge-state {
+  display: flex;
+  align-items: center;
+}
+.badge-banner dl {
+  gap: 2rem;
+  padding-left: 2rem;
+  border-left: 1px solid #ffffff36;
+}
+.badge-banner dt,
+.badge-card strong,
+.badge-state {
+  gap: 0.4rem;
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+.badge-banner dt svg,
+.badge-card strong {
+  color: #d8b1ff;
+}
+.badge-banner dd {
+  font-size: 1.85rem;
+  font-weight: 750;
+  margin-top: 0.25rem;
+}
+.badge-banner dd span {
+  font-size: 1.2rem;
+  color: var(--muted);
+}
+.badge-invite p {
+  max-width: 48ch;
+  margin: 0.7rem 0 1.35rem;
+}
+.fancy-achievements .badge-filters .button[aria-pressed="true"] {
+  color: #fff;
+  border-color: var(--accent-light);
+  background: #372053;
+  box-shadow: 0 0 15px #ad56ff24;
+}
+.badge-collection {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.fancy-achievements .badge-card {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 1rem;
+  overflow-wrap: anywhere;
+  background: linear-gradient(145deg, #1d243a, #101728);
+}
+.fancy-achievements .badge-card[data-earned="true"] {
+  border-color: #7146aa;
+  background:
+    radial-gradient(circle at 10% 12%, #9e49f32b, transparent 10rem),
+    linear-gradient(145deg, #251c40, #141931);
+}
+.badge-card[data-earned="false"] .badge-gem {
+  filter: grayscale(1);
+  opacity: 0.72;
+}
+.badge-card header,
+.badge-card footer div {
+  justify-content: space-between;
+  gap: 0.45rem;
+}
+.badge-state {
+  color: var(--muted);
+  background: #0b112299;
+  border: 1px solid var(--border);
+  padding: 0.25rem 0.6rem;
+  border-radius: 2rem;
+  font-size: 0.8rem;
+}
+.badge-card[data-earned="true"] .badge-state {
+  color: var(--primary-glow);
+  border-color: #639e3c88;
+  background: #193125;
+}
+.badge-card p {
+  margin-top: 0.4rem;
+  font-size: 0.93rem;
+}
+.badge-card footer {
+  font-size: 0.88rem;
+}
+.badge-card progress {
+  margin-top: 0.5rem;
+}
+@container (max-width:52rem) {
+  .badge-collection {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .badge-banner dl {
+    gap: 1rem;
+    padding-left: 1rem;
+  }
+  .badge-emblem {
+    width: 5.6rem;
+  }
+}
+@container (max-width:42rem) {
+  .badge-banner {
+    flex-wrap: wrap;
+  }
+  .badge-banner dl {
+    width: 100%;
+    border: 0;
+    border-top: 1px solid #ffffff30;
+    padding: 1rem 0 0;
+    justify-content: space-around;
+  }
+  .badge-level {
+    min-width: 9rem;
+  }
+  .badge-filters .button {
+    flex: auto;
+    font-size: 0.89rem;
+    padding-inline: 0.65rem;
+  }
+  .badge-invite {
+    text-align: center;
+    justify-content: center;
+  }
+}
+@container (max-width:33rem) {
+  .badge-collection {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .badge-emblem {
+    width: 4.7rem;
+  }
+  .badge-banner dt {
+    font-size: 0.8rem;
+  }
+  .badge-banner dd {
+    font-size: 1.45rem;
+  }
+  .badge-banner p {
+    font-size: 0.9rem;
+  }
+  .badge-level progress {
+    margin: 0.65rem 0 0.4rem;
+  }
+  .badge-card header {
+    gap: 0.8rem;
+  }
+}

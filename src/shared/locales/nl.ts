@@ -125,7 +125,7 @@ const nl: typeof en = {
     profileSections: "Profielonderdelen",
     appearanceTheme: "Thema",
     appearanceThemeHelp:
-      "Kies hoe je profiel, voedingsdagboek, dagelijkse gewoontes, oefeningen, trainingen, Vooruitgang en Doelen eruitzien op al je apparaten.",
+      "Kies hoe je profiel, voedingsdagboek, dagelijkse gewoontes, oefeningen, trainingen, Vooruitgang, Doelen en Prestaties eruitzien op al je apparaten.",
     appearanceThemeBasic: "Basisthema",
     appearanceThemeFancy: "Uitgebreid thema",
     saveAppearanceTheme: "Thema opslaan",

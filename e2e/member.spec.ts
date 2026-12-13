@@ -1803,10 +1803,13 @@ test.describe("coached trainee progress", () => {
     await expect(activeSection).toHaveText("Coaching Overview");
     await expect(videos).toHaveCount(0);
     await expect(notes).toHaveCount(0);
+    const chatDraft = page.getByLabel(
+      "Write a message or paste a YouTube link",
+    );
+    await chatDraft.fill("Great session!");
     await sections.getByRole("link", { name: "Conversation" }).click();
-    await page
-      .getByLabel("Write a message or paste a YouTube link")
-      .fill("Great session!");
+    await expect(activeSection).toHaveText("Conversation");
+    await expect(chatDraft).toHaveValue("Great session!");
     await page.getByRole("button", { name: "Send message" }).click();
     await expect(page.getByText("Great session!")).toBeVisible();
     const videoTab = page.getByRole("link", { name: "Video feedback" });

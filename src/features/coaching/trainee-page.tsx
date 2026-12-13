@@ -215,15 +215,6 @@ export function TraineePage({
           </Link>
         </div>
       )}
-      {tab === "chat" && (
-        <Conversation
-          key={id}
-          actor={actor}
-          relationship={id}
-          peer={member.data?.display_name ?? t("coaching.trainee")}
-          videoPath={"/my-trainees/" + id + "?tab=videos"}
-        />
-      )}
       {tab === "videos" && (
         <VideoFeedback
           key={id}
@@ -235,50 +226,55 @@ export function TraineePage({
       {tab === "notes" && (
         <PrivateNotes key={id} actor={actor} relationship={id} />
       )}
-      {overview && (
-        <div className="td-overview">
-          <div className="page-stack">
-            <section className="td-card">
-              {cards.isLoading ? (
-                <Spinner />
-              ) : cards.isError ? (
-                <FeedbackError retry={() => void cards.refetch()} />
-              ) : (
-                <Metrics data={cards.data?.[0]} missing={!cards.data?.length} />
-              )}
-            </section>
-            <section className="panel form-stack">
-              <h2>{t("training.programs")}</h2>
-              {data.data?.assigned
-                .filter((p) => p.assigned_by === actor)
-                .map((p) => (
-                  <strong key={p.id}>{p.name}</strong>
-                ))}
-              {data.data &&
-                !data.data.assigned.some((p) => p.assigned_by === actor) && (
-                  <p className="muted">{t("coaching.noPlan")}</p>
+      {(overview || tab === "chat") && (
+        <div className={overview ? "td-overview" : "page-stack"}>
+          {overview && (
+            <div className="page-stack">
+              <section className="td-card">
+                {cards.isLoading ? (
+                  <Spinner />
+                ) : cards.isError ? (
+                  <FeedbackError retry={() => void cards.refetch()} />
+                ) : (
+                  <Metrics
+                    data={cards.data?.[0]}
+                    missing={!cards.data?.length}
+                  />
                 )}
-              <Link className="text-link" to="?tab=training">
-                {t("coaching.dash.manage")}
-              </Link>
-            </section>
-            <section className="panel form-stack">
-              <h2>{t("coaching.dash.recent")}</h2>
-              {data.data?.sessions.slice(0, 3).map((w) => (
-                <p key={w.id}>
-                  {w.title} · {w.workout_day}
-                </p>
-              ))}
-              {data.data && !data.data.sessions.length && (
-                <p>{t("training.noWorkouts")}</p>
-              )}
-            </section>
-            <SharedCoachingInfo
-              actor={actor}
-              relationship={id}
-              trainee={subject}
-            />
-          </div>
+              </section>
+              <section className="panel form-stack">
+                <h2>{t("training.programs")}</h2>
+                {data.data?.assigned
+                  .filter((p) => p.assigned_by === actor)
+                  .map((p) => (
+                    <strong key={p.id}>{p.name}</strong>
+                  ))}
+                {data.data &&
+                  !data.data.assigned.some((p) => p.assigned_by === actor) && (
+                    <p className="muted">{t("coaching.noPlan")}</p>
+                  )}
+                <Link className="text-link" to="?tab=training">
+                  {t("coaching.dash.manage")}
+                </Link>
+              </section>
+              <section className="panel form-stack">
+                <h2>{t("coaching.dash.recent")}</h2>
+                {data.data?.sessions.slice(0, 3).map((w) => (
+                  <p key={w.id}>
+                    {w.title} · {w.workout_day}
+                  </p>
+                ))}
+                {data.data && !data.data.sessions.length && (
+                  <p>{t("training.noWorkouts")}</p>
+                )}
+              </section>
+              <SharedCoachingInfo
+                actor={actor}
+                relationship={id}
+                trainee={subject}
+              />
+            </div>
+          )}
           <div className="page-stack coach-layout">
             <Conversation
               key={id}
@@ -287,11 +283,13 @@ export function TraineePage({
               peer={member.data!.display_name}
               videoPath={"/my-trainees/" + id + "?tab=videos"}
             />
-            <SharedClips
-              actor={actor}
-              relationship={id}
-              path={"/my-trainees/" + id + "?tab=videos"}
-            />
+            {overview && (
+              <SharedClips
+                actor={actor}
+                relationship={id}
+                path={"/my-trainees/" + id + "?tab=videos"}
+              />
+            )}
           </div>
         </div>
       )}

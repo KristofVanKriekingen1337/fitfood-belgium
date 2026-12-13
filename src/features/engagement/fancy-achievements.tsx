@@ -1,5 +1,13 @@
+import { categoryOf, hiddenBadge } from "./badge-catalog";
+import { SecretCard } from "./badge-categories";
 import {
   Award,
+  Target,
+  ChartLine,
+  CalendarDays,
+  Flame,
+  PartyPopper,
+  Drama,
   CalendarCheck,
   Check,
   ClipboardList,
@@ -21,6 +29,16 @@ import { xpPerLevel, type achievementStats } from "./achievement-stats";
 import "./fancy-achievements.css";
 
 const symbols: Record<string, LucideIcon> = {
+  workouts: Dumbbell,
+  nutrition: Utensils,
+  habits: CalendarCheck,
+  goals: Target,
+  progress: ChartLine,
+  consistency: Flame,
+  misc: PartyPopper,
+  secret: Sparkles,
+  april_first_1: Drama,
+  national_day_1: CalendarDays,
   first_workout: Footprints,
   ten_workouts: Dumbbell,
   hundred_workouts: Crown,
@@ -68,17 +86,26 @@ type Filter = "allBadges" | "unlocked" | "locked";
 
 export function FancyAchievements({
   rows,
+  filtered,
+  picker,
   stats,
 }: {
   rows: Achievement[];
+  filtered: Achievement[];
+  picker: React.ReactNode;
   stats: ReturnType<typeof achievementStats>;
 }) {
   const { t, i18n } = useTranslation();
   const [filter, setFilter] = useState<Filter>("allBadges");
   const { level, levelProgress, xp, unlocked, locked } = stats;
   const number = new Intl.NumberFormat(i18n.language).format;
-  const counts = { allBadges: rows.length, unlocked, locked };
-  const visible = rows.filter(
+  const earned = filtered.filter((row) => row.unlocked).length;
+  const counts = {
+    allBadges: filtered.length,
+    unlocked: earned,
+    locked: filtered.length - earned,
+  };
+  const visible = filtered.filter(
     (row) => filter === "allBadges" || row.unlocked === (filter === "unlocked"),
   );
   if (!rows.length)
@@ -122,6 +149,7 @@ export function FancyAchievements({
           </div>
         </dl>
       </section>
+      {picker}
       <div className="actions badge-filters">
         {(["allBadges", "unlocked", "locked"] as const).map((value) => (
           <Button
@@ -137,15 +165,19 @@ export function FancyAchievements({
       {!visible.length && (
         <p role="status" className="panel muted">
           {t(
-            filter === "locked"
-              ? "engagement.allEarned"
-              : "engagement.noneEarned",
+            filtered.length !== rows.length
+              ? "engagement.noBadges"
+              : filter === "locked"
+                ? "engagement.allEarned"
+                : "engagement.noneEarned",
           )}
         </p>
       )}
       <div className="badge-collection">
         {visible.map((item) => {
-          const Icon = symbols[item.id] ?? Award;
+          if (hiddenBadge(item)) return <SecretCard key={item.id} />;
+          const category = categoryOf(item.id);
+          const Icon = symbols[item.id] ?? symbols[category] ?? Award;
           const StateIcon = item.unlocked ? Check : LockKeyhole;
           const title = t("engagement." + item.id);
           const value = Math.min(item.progress, item.threshold);
@@ -167,6 +199,9 @@ export function FancyAchievements({
                 </span>
               </header>
               <div>
+                <span className="muted">
+                  {t("engagement.categories." + category)}
+                </span>
                 <h2>{title}</h2>
                 <p>
                   {t("engagement.criteria." + item.id, {

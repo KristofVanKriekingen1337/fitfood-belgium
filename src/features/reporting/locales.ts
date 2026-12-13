@@ -1,5 +1,12 @@
 export const reportingEn = {
   title: "Progress",
+  latest: "Latest",
+  change: "Change in range",
+  observed: "Days with values",
+  dailyAverage: "Daily average",
+  endTarget: "Target at end of range",
+  sets: "Completed sets",
+  active: "Training days",
   subtitle: "Explore your nutrition, training and measurement history.",
   nutrition: "Nutrition",
   training: "Training",
@@ -65,6 +72,13 @@ export const reportingEn = {
 
 export const reportingNl: typeof reportingEn = {
   title: "Vooruitgang",
+  latest: "Laatste",
+  change: "Verschil in periode",
+  observed: "Dagen met waarden",
+  dailyAverage: "Daggemiddelde",
+  endTarget: "Doel op einddatum",
+  sets: "Voltooide sets",
+  active: "Trainingsdagen",
   subtitle: "Bekijk de geschiedenis van je voeding, trainingen en metingen.",
   nutrition: "Voeding",
   training: "Training",

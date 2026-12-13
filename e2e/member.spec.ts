@@ -2665,3 +2665,107 @@ async function exerciseTraining(page: Page, theme: "basic" | "fancy") {
     ).toHaveAttribute("href", "#/workouts/" + workoutId);
   }
 }
+
+for (const language of ["en", "nl"] as const) {
+  test.describe("Fancy Progress " + language, () => {
+    test.use({ diaryTheme: "fancy", language, reducedMotion: "reduce" });
+    test("summarizes the active report and keeps its table accessible", async ({
+      page,
+      browserName,
+    }) => {
+      const nl = language === "nl";
+      await page.route(
+        /\/rest\/v1\/(rpc\/nutrition_daily|rpc\/training_daily|body_measurements|exercises)\b/,
+        async (route) => {
+          if (route.request().method() === "OPTIONS") return route.fallback();
+          const path = new URL(route.request().url()).pathname;
+          const json = path.endsWith("nutrition_daily")
+            ? [
+                {
+                  day: "2026-03-01",
+                  actual: 1800,
+                  target: 1900,
+                  partial: false,
+                },
+                {
+                  day: "2026-03-02",
+                  actual: null,
+                  target: 1900,
+                  partial: false,
+                },
+                {
+                  day: "2026-03-03",
+                  actual: 2000,
+                  target: 2100,
+                  partial: false,
+                },
+              ]
+            : path.endsWith("body_measurements")
+              ? [
+                  { id: "a", measured_on: "2026-03-01", quantity: 75 },
+                  { id: "b", measured_on: "2026-03-02", quantity: 72 },
+                ]
+              : path.endsWith("exercises")
+                ? [
+                    {
+                      id: "45000000-0000-4000-8000-000000000081",
+                      name_en: "Personal squat",
+                      fields: ["reps"],
+                      exercise_favorites: [],
+                    },
+                  ]
+                : [
+                    {
+                      day: "2026-03-02",
+                      actual: 30,
+                      target: 30,
+                      best_set: 10,
+                      completed_sets: 3,
+                    },
+                  ];
+          await route.fulfill({
+            headers: { "access-control-allow-origin": "*" },
+            json,
+          });
+        },
+      );
+      await page.clock.setFixedTime(new Date("2026-03-03T12:00:00Z"));
+      await page.goto("./#/progress");
+      const summary = page.locator(".report-summary");
+      await expect(summary).toContainText(nl ? "1.900 kcal" : "1,900 kcal");
+      if (browserName === "chromium") {
+        const audit = await new AxeBuilder({ page })
+          .include(".fancy-progress")
+          .analyze();
+        expect(audit.violations).toEqual([]);
+      }
+      await page.locator(".report-content summary").press("Enter");
+      await expect(page.getByRole("table")).toBeVisible();
+      await page
+        .getByRole("button", { name: "Training", exact: true })
+        .press("Enter");
+      await expect(page.getByRole("searchbox")).toBeVisible();
+      await page
+        .getByRole("button", { name: "Personal squat", exact: true })
+        .click();
+      await expect(summary.locator("dd")).toHaveText(["3", "1"]);
+      await page
+        .getByRole("button", {
+          name: nl ? "Lichaamsmetingen" : "Body measurements",
+        })
+        .click();
+      await expect(summary).toContainText("72 kg");
+      await expect(summary).toContainText("-3 kg");
+      await expect(
+        page.getByRole("button", {
+          name: nl ? "Lichaamsmeting loggen" : "Log body measurement",
+        }),
+      ).toBeVisible();
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+    });
+  });
+}

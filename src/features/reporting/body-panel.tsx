@@ -18,16 +18,19 @@ import type {
   CoachingReport,
   MeasurementDraft,
 } from "./api";
+import { BodySummary } from "./report-summary";
 import { ReportChart } from "./report-chart";
 
 export function BodyPanel({
   profile,
+  fancy,
   from,
   to,
   today,
   coaching,
 }: {
   profile: Profile;
+  fancy: boolean;
   from: string;
   to: string;
   today: string;
@@ -204,7 +207,21 @@ export function BodyPanel({
       )}
       {mutation.isError && <Notice tone="error">{t("common.error")}</Notice>}
       {query.isSuccess && (
-        <ReportChart rows={rows} mode="line" unit={label} target={false} />
+        <ReportChart
+          summary={
+            fancy && (
+              <BodySummary
+                title={t("reporting.measurements." + metric)}
+                unit={label}
+                rows={rows}
+              />
+            )
+          }
+          rows={rows}
+          mode="line"
+          unit={label}
+          target={false}
+        />
       )}
       {query.data?.map((row) => (
         <article className="panel heading-actions" key={row.id}>

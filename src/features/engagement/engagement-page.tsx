@@ -1,3 +1,5 @@
+import { categoryOf, hiddenBadge } from "./badge-catalog";
+import { CategoryPicker } from "./badge-categories";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Archive,
@@ -31,6 +33,7 @@ import type { AppearanceTheme } from "@/shared/appearance-theme";
 import { GoalOverview, GoalInfo } from "./fancy-goals";
 import "./fancy-goals.css";
 import { FancyAchievements, AchievementInvite } from "./fancy-achievements";
+import { SecretCard } from "./badge-categories";
 import { achievementStats } from "./achievement-stats";
 
 const goalInput = z.object({
@@ -400,7 +403,13 @@ export function AchievementsPage({
     mutationFn: toggleGamification,
     onSuccess: () => client.invalidateQueries({ queryKey: key }),
   });
-  const stats = achievementStats(query.data?.rows ?? []);
+  const [category, setCategory] = useState("");
+  const rows = query.data?.rows ?? [];
+  const stats = achievementStats(rows);
+  const visible = rows.filter(
+    (row) => !category || categoryOf(row.id) === category,
+  );
+  const picker = <CategoryPicker value={category} change={setCategory} />;
   return (
     <div
       className={
@@ -450,48 +459,68 @@ export function AchievementsPage({
       )}
       {query.data?.enabled &&
         (fancy ? (
-          <FancyAchievements rows={query.data.rows} stats={stats} />
+          <FancyAchievements
+            rows={rows}
+            filtered={visible}
+            picker={picker}
+            stats={stats}
+          />
         ) : (
           <>
             <section className="panel achievement-heading heading-actions">
               <h2>{t("engagement.level", { level: stats.level })}</h2>
               <strong>{t("engagement.xp", { count: stats.xp })}</strong>
             </section>
+            {picker}
+            {!visible.length && <p role="status">{t("engagement.noBadges")}</p>}
             <div className="achievement-grid">
-              {query.data.rows.map((item) => (
-                <article className="panel form-stack" key={item.id}>
-                  {item.unlocked ? (
-                    <Award
-                      className="award-icon"
-                      size={23}
-                      aria-hidden="true"
+              {visible.map((item) =>
+                hiddenBadge(item) ? (
+                  <SecretCard key={item.id} />
+                ) : (
+                  <article className="panel form-stack" key={item.id}>
+                    {item.unlocked ? (
+                      <Award
+                        className="award-icon"
+                        size={23}
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <LockKeyhole
+                        className="muted"
+                        size={23}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className="muted">
+                      {t("engagement.categories." + categoryOf(item.id))}
+                    </span>
+                    <h2>{t("engagement." + item.id)}</h2>
+                    <p>
+                      {t("engagement.criteria." + item.id, {
+                        count: item.threshold,
+                      })}
+                    </p>
+                    <p className="muted">
+                      {t(
+                        item.unlocked
+                          ? "engagement.unlocked"
+                          : "engagement.locked",
+                      )}{" "}
+                      · {t("engagement.xp", { count: item.points })}
+                    </p>
+                    <progress
+                      aria-label={t("engagement.current")}
+                      value={Math.min(item.progress, item.threshold)}
+                      max={item.threshold}
                     />
-                  ) : (
-                    <LockKeyhole
-                      className="muted"
-                      size={23}
-                      aria-hidden="true"
-                    />
-                  )}
-                  <h2>{t("engagement." + item.id)}</h2>
-                  <p className="muted">
-                    {t(
-                      item.unlocked
-                        ? "engagement.unlocked"
-                        : "engagement.locked",
-                    )}{" "}
-                    · {t("engagement.xp", { count: item.points })}
-                  </p>
-                  <progress
-                    aria-label={t("engagement.current")}
-                    value={Math.min(item.progress, item.threshold)}
-                    max={item.threshold}
-                  />
-                  <span className="muted">
-                    {Math.min(item.progress, item.threshold)} / {item.threshold}
-                  </span>
-                </article>
-              ))}
+                    <span className="muted">
+                      {Math.min(item.progress, item.threshold)} /{" "}
+                      {item.threshold}
+                    </span>
+                  </article>
+                ),
+              )}
             </div>
           </>
         ))}

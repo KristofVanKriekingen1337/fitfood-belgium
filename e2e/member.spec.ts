@@ -2929,6 +2929,8 @@ for (const language of ["en", "nl"] as const) {
         ["first_workout", 12, 1, 25],
         ["ten_workouts", 12, 10, 75],
         ["hundred_workouts", 12, 100, 200],
+        ["april_first_1", 0, 1, 75],
+        ["new_year_1", 0, 1, 75],
       ] as const;
       await page.route(
         /\/rest\/v1\/rpc\/(gamification_enabled|set_gamification|my_achievements)$/,
@@ -2970,7 +2972,20 @@ for (const language of ["en", "nl"] as const) {
         }),
       ).toHaveAttribute("value", "50");
       const cards = page.getByRole("article");
-      await expect(cards).toHaveCount(6);
+      await expect(cards).toHaveCount(8);
+      const picker = page.getByRole("combobox", {
+        name: nl ? "Prestatiecategorie" : "Badge category",
+      });
+      await picker.selectOption("secret");
+      await expect(cards).toHaveCount(1);
+      await expect(cards).toContainText("???");
+      await picker.selectOption({ label: nl ? "Diversen" : "Miscellaneous" });
+      await expect(cards).toHaveCount(1);
+      await expect(cards).toContainText(
+        nl ? "Sporten is geen grap" : "The Gym is no Joke",
+      );
+      await expect(cards).toContainText(nl ? "1 april" : "April 1st");
+      await picker.selectOption("");
 
       expect(
         await page.evaluate(
@@ -2985,11 +3000,11 @@ for (const language of ["en", "nl"] as const) {
       }
       await page
         .getByRole("button", {
-          name: nl ? "Vergrendeld (2)" : "Locked (2)",
+          name: nl ? "Vergrendeld (4)" : "Locked (4)",
           exact: true,
         })
         .press("Space");
-      await expect(cards).toHaveCount(2);
+      await expect(cards).toHaveCount(4);
       await expect(cards.first()).toContainText("7 / 10");
       await page
         .getByRole("button", {

@@ -2158,18 +2158,11 @@ Use purple as the primary visual color for gamification.
 
 Create a futuristic achievement interface with locked and unlocked achievements.
 
-### Example achievements
+### Trainee achievements
 
-| Achievement | Requirement |
-|---|---|
-| First Steps | Complete the first workout |
-| Iron Will | Complete 10 workouts |
-| Century | Complete 100 workouts |
-| Getting Organized | Create the first training program |
-| Meal Architect | Create the first reusable meal |
-| Habit Builder | Maintain a habit streak |
-| Consistency | Log activity on multiple distinct days |
-| Personal Best | Achieve the first personal record |
+The opt-in collection has 88 personal badges across Workouts, Nutrition, Daily habits, Personal goals, Progress, Consistency, Miscellaneous and Secret. Both themes support category selection. Hide secret titles and requirements until earned. Trainer activity, coaching relationships and personal records do not earn badges. Each 100 XP adds a level.
+
+Miscellaneous includes the Belgian milestones and **The Gym is no Joke** (75 XP). Record activity on April 1 of any year. Activity means a completed workout with a completed set, consumed diary entry, water, habit completion or body measurement. Use the assigned day, exclude future dates and planned entries, and award each badge only once. Calendar weeks start on Monday. Use historical best streaks, with corrections reflected at the next evaluation. Repeat goal milestones count distinct completion days. The two collector milestones exclude the collector series, and FitFood Legend requires all non-secret badges.
 
 Administrators can manage achievements using supported rule types.
 

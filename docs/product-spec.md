@@ -2121,7 +2121,7 @@ Do not calculate adult BMI interpretations for minors.
 
 Allow multiple simultaneous personal goals.
 
-Each new goal has a title, a description and a deadline. People can edit, archive, restore or delete their goals. Earlier goals keep their saved information and can be edited in the same form.
+Each new goal has a title, a description and a deadline. A reward or treat is optional. People can edit, archive, restore or delete their goals. Completing or failing an active goal immediately archives it with the chosen outcome. Restoring a goal clears its outcome and retains its reward. Earlier goals keep their saved information and can be edited in the same form.
 
 Examples:
 

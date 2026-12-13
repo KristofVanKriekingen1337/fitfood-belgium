@@ -83,8 +83,8 @@ export function GoalInfo({
             <time dateTime={start}>{date.format(new Date(start))}</time>
           </p>
         </div>
-        <span className="goal-status" data-status={status}>
-          {t("engagement." + status)}
+        <span className="goal-status" data-status={row.outcome ?? status}>
+          {t("engagement." + (row.outcome ?? status))}
         </span>
       </div>
       <div className="goal-timeline">

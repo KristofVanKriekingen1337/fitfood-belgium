@@ -1,5 +1,14 @@
 export const engagementEn = {
   goals: "Goals",
+  reward: "Reward/Treat",
+  rewardField: "Reward/Treat (optional)",
+  rewardHint:
+    "What will you treat yourself to when you reach this goal? For example, a massage or new running shoes.",
+  complete: "Complete",
+  fail: "Fail",
+  completed: "Completed",
+  failed: "Failed",
+  archivedNotice: "{{name}} · {{outcome}} · Moved to archived goals.",
   dueToday: "Due today",
   overdue: "Overdue",
   elapsed: "Time elapsed",
@@ -40,6 +49,16 @@ export const engagementEn = {
 
 export const engagementNl: typeof engagementEn = {
   goals: "Doelen",
+  reward: "Beloning/Traktatie",
+  rewardField: "Beloning/Traktatie (optioneel)",
+  rewardHint:
+    "Waarop trakteer je jezelf als je dit doel bereikt? Bijvoorbeeld een massage of nieuwe loopschoenen.",
+  complete: "Voltooien",
+  fail: "Niet gehaald",
+  completed: "Voltooid",
+  failed: "Niet gehaald",
+  archivedNotice:
+    "{{name}} · {{outcome}} · Verplaatst naar gearchiveerde doelen.",
   dueToday: "Deadline vandaag",
   overdue: "Verlopen",
   elapsed: "Verstreken tijd",

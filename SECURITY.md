@@ -49,6 +49,8 @@ Keep coaching info and video conversations out of the trainer directory, support
 
 ## Privacy and operations
 
+Goal rewards and outcomes follow the existing goal policies. Active owners can write them. Accepted trainers have read-only access under the current implementation.
+
 The [implementation backlog](BACKLOG.md#implementation-status) tracks security designs that still require implementation and release checks. Current documents describe the permission model that the application is being built toward.
 
 Support grants are an exceptional read path. Require a legitimate reason, a specific subject and explicit resource scope, a separate authorized approver, expiry and immediate revocation. Record grant lifecycle and each privileged access before returning data. Exclude private notes from this workflow. Access to notes for a legally required request goes through the designated privacy process.

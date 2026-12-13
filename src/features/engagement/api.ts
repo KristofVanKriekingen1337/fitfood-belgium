@@ -1,6 +1,9 @@
 import { backend, result } from "@/shared/backend";
 
+export type GoalOutcome = "completed" | "failed";
 export type Goal = {
+  reward: string | null;
+  outcome: GoalOutcome | null;
   id: string;
   owner_id: string;
   name: string;
@@ -15,9 +18,17 @@ export type Goal = {
 };
 export type GoalSummary = Pick<
   Goal,
-  "id" | "name" | "description" | "deadline" | "archived" | "created_at"
+  | "id"
+  | "name"
+  | "description"
+  | "deadline"
+  | "archived"
+  | "created_at"
+  | "reward"
+  | "outcome"
 >;
 export type GoalDetails = {
+  reward: string | null;
   name: string;
   description: string;
   deadline: string;
@@ -37,7 +48,9 @@ export async function goals(id: string, archived: boolean, offset: number) {
     (await result(
       backend()
         .from("goals")
-        .select("id,name,description,deadline,archived,created_at")
+        .select(
+          "id,name,description,deadline,archived,created_at,reward,outcome",
+        )
         .eq("owner_id", id)
         .eq("archived", archived)
         .order("created_at", { ascending: false })
@@ -81,8 +94,20 @@ export function saveGoal(value: GoalDetails, id?: string) {
   );
 }
 
-export function archiveGoal(id: string, archived: boolean) {
-  return result(backend().from("goals").update({ archived }).eq("id", id));
+export function archiveGoal(
+  id: string,
+  archived: boolean,
+  outcome: GoalOutcome | null = null,
+) {
+  return result(
+    backend()
+      .from("goals")
+      .update({ archived, outcome })
+      .eq("id", id)
+      .eq("archived", !archived)
+      .select("id")
+      .single(),
+  );
 }
 
 export function removeGoal(id: string) {

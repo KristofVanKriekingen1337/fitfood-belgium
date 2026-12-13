@@ -261,3 +261,28 @@
     gap: 0.7rem;
   }
 }
+.goal-reward {
+  display: flex;
+  gap: 0.65rem;
+  align-items: center;
+  overflow-wrap: anywhere;
+  grid-column: 1/-1;
+}
+.goal-reward svg {
+  flex: none;
+  color: var(--primary);
+}
+.goal-card .goal-reward {
+  padding: 0.75rem 1rem;
+  border-radius: 0.7rem;
+  border: 1px solid var(--border);
+  background: #0d1426;
+}
+.goal-complete svg,
+.goal-status[data-status="completed"] {
+  color: var(--primary);
+}
+.goal-fail svg,
+.goal-status[data-status="failed"] {
+  color: #ff9898;
+}

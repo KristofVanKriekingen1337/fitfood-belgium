@@ -2079,7 +2079,7 @@ test("archives outgoing requests cancelled from Connections and Find trainers", 
 for (const theme of ["basic", "fancy"] as const) {
   test.describe(theme + " goals", () => {
     test.use({ diaryTheme: theme });
-    test("creates and edits goals using only a title, description and deadline", async ({
+    test("creates and edits goals using optional rewards and archives outcomes", async ({
       page,
     }) => {
       await exerciseGoals(page, theme);
@@ -2090,6 +2090,8 @@ async function exerciseGoals(page: Page, theme: "basic" | "fancy") {
   const legacy: GoalSummary = {
     id: "45000000-0000-4000-8000-000000000031",
     name: "Earlier pull-up goal",
+    reward: null,
+    outcome: null,
     created_at: "2026-03-01T10:00:00Z",
     description: null,
     deadline: null,
@@ -2120,12 +2122,16 @@ async function exerciseGoals(page: Page, theme: "basic" | "fancy") {
       return route.fulfill({ json: matching, headers });
     const id = filters.get("id")?.replace(/^eq\./, "") ?? newId;
     rows.set(id, {
+      reward: null,
+      outcome: null,
       created_at: "2026-03-01T10:00:00Z",
       archived: false,
       ...rows.get(id),
       ...request.postDataJSON(),
       id,
     });
+    if (filters.get("select") === "id")
+      return route.fulfill({ json: { id }, headers });
     return route.fulfill({ status: 204, headers });
   });
   await page.goto("./#/goals");
@@ -2136,7 +2142,9 @@ async function exerciseGoals(page: Page, theme: "basic" | "fancy") {
   const save = page.getByRole("button", { name: "Save changes" });
   await expect(
     page.locator("form").locator("input, textarea, select"),
-  ).toHaveCount(3);
+  ).toHaveCount(4);
+  const reward = page.getByLabel("Reward/Treat (optional)");
+  await expect(reward).not.toHaveAttribute("required");
   await title.fill("Reach my weight goal");
   await description.fill("   ");
   await deadline.fill("2027-06-04");
@@ -2153,6 +2161,7 @@ async function exerciseGoals(page: Page, theme: "basic" | "fancy") {
     name: "Reach my weight goal",
     description: "Check in weekly and review the trend.",
     deadline: "2027-06-04",
+    reward: null,
     manual_progress: null,
   });
   await expect(
@@ -2162,8 +2171,12 @@ async function exerciseGoals(page: Page, theme: "basic" | "fancy") {
   const earlier = page.getByRole("article").filter({ hasText: legacy.name });
   await earlier.getByRole("button", { name: "Edit" }).click();
   await expect(title).toHaveValue(legacy.name);
+  await expect(
+    earlier.getByRole("button", { name: "Fail", exact: true }),
+  ).toBeDisabled();
   await description.fill("Complete 3×12 pull-ups.");
   await deadline.fill("2027-07-04");
+  await reward.fill("  New shoes  ");
   const updated = page.waitForRequest(
     (request) =>
       request.url().includes("/rest/v1/goals") && request.method() === "PATCH",
@@ -2173,6 +2186,7 @@ async function exerciseGoals(page: Page, theme: "basic" | "fancy") {
     name: legacy.name,
     description: "Complete 3×12 pull-ups.",
     deadline: "2027-07-04",
+    reward: "New shoes",
   });
   await expect(earlier.getByText("Complete 3×12 pull-ups.")).toBeVisible();
   await expect(page.getByRole("progressbar")).toHaveCount(
@@ -2195,7 +2209,30 @@ async function exerciseGoals(page: Page, theme: "basic" | "fancy") {
     await expect(
       page.getByRole("button", { name: "Active goals (2)" }),
     ).toBeVisible();
+    await page.getByRole("button", { name: "Active goals (2)" }).click();
   }
+  await expect(earlier).toContainText("New shoes");
+  await earlier.getByRole("button", { name: "Complete", exact: true }).click();
+  await expect(earlier).toHaveCount(0);
+  expect(rows.get(legacy.id)).toMatchObject({
+    outcome: "completed",
+    archived: true,
+  });
+  await page
+    .getByRole("article")
+    .getByRole("button", { name: "Fail", exact: true })
+    .press("Enter");
+  await expect(page.getByRole("article")).toHaveCount(0);
+  await page.getByRole("button", { name: /^Archived goals/ }).click();
+  await expect(earlier.getByText("Completed", { exact: true })).toBeVisible();
+  await expect(page.getByText("Failed", { exact: true })).toBeVisible();
+  await earlier.getByRole("button", { name: "Restore goal" }).click();
+  await expect(earlier).toHaveCount(0);
+  expect(rows.get(legacy.id)).toMatchObject({
+    reward: "New shoes",
+    outcome: null,
+    archived: false,
+  });
 }
 
 test.describe("Dutch Fancy goals", () => {

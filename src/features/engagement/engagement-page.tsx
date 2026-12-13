@@ -3,6 +3,9 @@ import {
   Archive,
   ArchiveRestore,
   Award,
+  Check,
+  X,
+  Gift,
   LockKeyhole,
   Pencil,
   Plus,
@@ -21,7 +24,7 @@ import {
   saveGoal,
   toggleGamification,
 } from "./api";
-import type { GoalDetails, GoalSummary } from "./api";
+import type { GoalDetails, GoalSummary, GoalOutcome } from "./api";
 
 import { localDay } from "@/features/nutrition/model";
 import type { AppearanceTheme } from "@/shared/appearance-theme";
@@ -32,15 +35,27 @@ const goalInput = z.object({
   name: z.string().trim().min(2).max(120),
   description: z.string().trim().min(1).max(500),
   deadline: z.iso.date(),
+  reward: z
+    .string()
+    .trim()
+    .max(250)
+    .transform((value) => value || null),
 });
+
+const outcomeActions = [
+  { outcome: "completed", label: "complete", Icon: Check },
+  { outcome: "failed", label: "fail", Icon: X },
+] as const;
 
 type Alteration =
   | { data: GoalDetails; id?: string }
   | { remove: string }
-  | { id: string; archive: boolean };
+  | { id: string; archive: boolean }
+  | { id: string; outcome: GoalOutcome; name: string };
 
 function updateGoal(action: Alteration) {
   if ("remove" in action) return removeGoal(action.remove);
+  if ("outcome" in action) return archiveGoal(action.id, true, action.outcome);
   if ("archive" in action) return archiveGoal(action.id, action.archive);
   return saveGoal(action.data, action.id);
 }
@@ -81,7 +96,13 @@ export function GoalsPage({
   });
   const mutation = useMutation({
     mutationFn: updateGoal,
-    onSuccess: async () => {
+    onError: (_, action) => {
+      if ("outcome" in action || "archive" in action)
+        return client.invalidateQueries({ queryKey: key });
+    },
+    onSuccess: async (_, action) => {
+      if (offset > 0 && query.data?.length === 1 && !("data" in action))
+        setOffset(offset - 25);
       setEditor(undefined);
       setDeleting("");
       await client.invalidateQueries({ queryKey: key });
@@ -188,6 +209,13 @@ export function GoalsPage({
             defaultValue={selected?.deadline ?? ""}
             required
           />
+          <Field
+            name="reward"
+            label={t("engagement.rewardField")}
+            hint={t("engagement.rewardHint")}
+            defaultValue={selected?.reward ?? ""}
+            maxLength={250}
+          />
           {invalid ? (
             <Notice tone="error">{t("engagement.invalidGoal")}</Notice>
           ) : mutation.isError && "data" in mutation.variables ? (
@@ -206,6 +234,14 @@ export function GoalsPage({
             </Button>
           </div>
         </form>
+      )}
+      {mutation.isSuccess && "outcome" in mutation.variables && !archived && (
+        <p role="status" className="muted">
+          {t("engagement.archivedNotice", {
+            name: mutation.variables.name,
+            outcome: t("engagement." + mutation.variables.outcome),
+          })}
+        </p>
       )}
       {query.isPending && <Spinner />}
       {query.isError && (
@@ -232,6 +268,7 @@ export function GoalsPage({
           ) : (
             <>
               <h2 className="[overflow-wrap:anywhere]">{row.name}</h2>
+              {row.outcome && <strong>{t("engagement." + row.outcome)}</strong>}
               {row.description && (
                 <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
                   {row.description}
@@ -248,6 +285,14 @@ export function GoalsPage({
                 </p>
               )}
             </>
+          )}
+          {row.reward && (
+            <p className="goal-reward">
+              <Gift size={18} aria-hidden="true" />
+              <span>
+                <strong>{t("engagement.reward")}</strong> · {row.reward}
+              </span>
+            </p>
           )}
           {deleting === row.id ? (
             <div className="actions">
@@ -277,6 +322,21 @@ export function GoalsPage({
                 {fancy && <Pencil size={17} aria-hidden="true" />}
                 {t("common.edit")}
               </Button>
+              {!row.archived &&
+                outcomeActions.map(({ outcome, label, Icon }) => (
+                  <Button
+                    key={outcome}
+                    variant="outline"
+                    className={"goal-" + label}
+                    disabled={mutation.isPending || !!editor}
+                    onClick={() =>
+                      mutation.mutate({ id: row.id, name: row.name, outcome })
+                    }
+                  >
+                    <Icon size={18} aria-hidden="true" />
+                    {t("engagement." + label)}
+                  </Button>
+                ))}
               <Button
                 variant={fancy ? "outline" : "ghost"}
                 disabled={mutation.isPending}

@@ -1,5 +1,12 @@
 export const engagementEn = {
   goals: "Goals",
+  dueToday: "Due today",
+  overdue: "Overdue",
+  elapsed: "Time elapsed",
+  future: "Upcoming",
+  noDeadline: "No deadline",
+  archivedGoal: "Archived",
+  created: "Created",
   goalsHelp: "Write down what you want to achieve and by when.",
   addGoal: "Create goal",
   editGoal: "Edit goal",
@@ -33,6 +40,13 @@ export const engagementEn = {
 
 export const engagementNl: typeof engagementEn = {
   goals: "Doelen",
+  dueToday: "Deadline vandaag",
+  overdue: "Verlopen",
+  elapsed: "Verstreken tijd",
+  future: "Gepland",
+  noDeadline: "Geen deadline",
+  archivedGoal: "Gearchiveerd",
+  created: "Aangemaakt",
   goalsHelp: "Schrijf op wat je wilt bereiken en tegen wanneer.",
   addGoal: "Doel aanmaken",
   editGoal: "Doel bewerken",

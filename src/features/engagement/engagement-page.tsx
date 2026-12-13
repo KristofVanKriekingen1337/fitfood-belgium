@@ -1,5 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Award, LockKeyhole, Plus } from "lucide-react";
+import {
+  Archive,
+  ArchiveRestore,
+  Award,
+  LockKeyhole,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -8,11 +16,17 @@ import {
   achievements,
   archiveGoal,
   goals,
+  goalCounts,
   removeGoal,
   saveGoal,
   toggleGamification,
 } from "./api";
 import type { GoalDetails, GoalSummary } from "./api";
+
+import { localDay } from "@/features/nutrition/model";
+import type { AppearanceTheme } from "@/shared/appearance-theme";
+import { GoalOverview, GoalInfo } from "./fancy-goals";
+import "./fancy-goals.css";
 
 const goalInput = z.object({
   name: z.string().trim().min(2).max(120),
@@ -31,7 +45,17 @@ function updateGoal(action: Alteration) {
   return saveGoal(action.data, action.id);
 }
 
-export function GoalsPage({ id }: { id: string }) {
+export function GoalsPage({
+  id,
+  theme,
+  timezone,
+}: {
+  id: string;
+  theme: AppearanceTheme;
+  timezone: string;
+}) {
+  const fancy = theme === "fancy";
+  const today = localDay(timezone);
   const { t, i18n } = useTranslation();
   const client = useQueryClient();
   const [offset, setOffset] = useState(0);
@@ -46,6 +70,11 @@ export function GoalsPage({ id }: { id: string }) {
     queryKey: [...key, archived, offset],
     queryFn: () => goals(id, archived, offset),
   });
+  const counts = useQuery({
+    queryKey: [...key, "counts", today],
+    queryFn: () => goalCounts(id, today),
+    enabled: fancy,
+  });
   const date = new Intl.DateTimeFormat(i18n.language, {
     dateStyle: "medium",
     timeZone: "UTC",
@@ -59,9 +88,13 @@ export function GoalsPage({ id }: { id: string }) {
     },
   });
   return (
-    <div className="page-stack">
+    <div
+      className={
+        fancy ? "page-stack fancy-workspace fancy-goals" : "page-stack"
+      }
+    >
       <header className="page-heading heading-actions">
-        <div>
+        <div className={fancy ? "goal-title" : undefined}>
           <h1>{t("engagement.goals")}</h1>
           <p>{t("engagement.goalsHelp")}</p>
         </div>
@@ -77,7 +110,7 @@ export function GoalsPage({ id }: { id: string }) {
           {t("engagement.addGoal")}
         </Button>
       </header>
-      <div className="actions">
+      <div className={fancy ? "actions goal-tabs" : "actions"}>
         <Button
           variant="outline"
           aria-pressed={!archived}
@@ -87,6 +120,9 @@ export function GoalsPage({ id }: { id: string }) {
           }}
         >
           {t("engagement.active")}
+          {fancy &&
+            counts.data?.active != null &&
+            " (" + counts.data.active.toLocaleString(i18n.language) + ")"}
         </Button>
         <Button
           variant="outline"
@@ -97,8 +133,20 @@ export function GoalsPage({ id }: { id: string }) {
           }}
         >
           {t("engagement.archived")}
+          {fancy &&
+            counts.data?.archived != null &&
+            " (" + counts.data.archived.toLocaleString(i18n.language) + ")"}
         </Button>
       </div>
+      {fancy && counts.isError && (
+        <div className="actions">
+          <Notice tone="error">{t("common.error")}</Notice>
+          <Button variant="outline" onClick={() => void counts.refetch()}>
+            {t("common.retry")}
+          </Button>
+        </div>
+      )}
+      {fancy && counts.data && <GoalOverview counts={counts.data} />}
       {editor && (
         <form
           className="panel form-panel form-stack"
@@ -175,22 +223,31 @@ export function GoalsPage({ id }: { id: string }) {
         <p className="muted">{t("engagement.noGoals")}</p>
       )}
       {query.data?.map((row) => (
-        <article className="panel form-stack" key={row.id}>
-          <h2 className="[overflow-wrap:anywhere]">{row.name}</h2>
-          {row.description && (
-            <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
-              {row.description}
-            </p>
-          )}
-          {row.deadline && (
-            <p className="muted">
-              {t("engagement.end")} ·{" "}
-              <time dateTime={row.deadline}>
-                {goalInput.shape.deadline.safeParse(row.deadline).success
-                  ? date.format(new Date(row.deadline))
-                  : row.deadline}
-              </time>
-            </p>
+        <article
+          className={fancy ? "panel goal-card" : "panel form-stack"}
+          key={row.id}
+        >
+          {fancy ? (
+            <GoalInfo row={row} today={today} timezone={timezone} date={date} />
+          ) : (
+            <>
+              <h2 className="[overflow-wrap:anywhere]">{row.name}</h2>
+              {row.description && (
+                <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+                  {row.description}
+                </p>
+              )}
+              {row.deadline && (
+                <p className="muted">
+                  {t("engagement.end")} ·{" "}
+                  <time dateTime={row.deadline}>
+                    {goalInput.shape.deadline.safeParse(row.deadline).success
+                      ? date.format(new Date(row.deadline))
+                      : row.deadline}
+                  </time>
+                </p>
+              )}
+            </>
           )}
           {deleting === row.id ? (
             <div className="actions">
@@ -217,18 +274,26 @@ export function GoalsPage({ id }: { id: string }) {
                   setEditor(row);
                 }}
               >
+                {fancy && <Pencil size={17} aria-hidden="true" />}
                 {t("common.edit")}
               </Button>
               <Button
-                variant="ghost"
+                variant={fancy ? "outline" : "ghost"}
                 disabled={mutation.isPending}
                 onClick={() =>
                   mutation.mutate({ id: row.id, archive: !row.archived })
                 }
               >
+                {fancy &&
+                  (row.archived ? (
+                    <ArchiveRestore size={17} aria-hidden="true" />
+                  ) : (
+                    <Archive size={17} aria-hidden="true" />
+                  ))}
                 {t(row.archived ? "engagement.restore" : "engagement.archive")}
               </Button>
               <Button variant="ghost" onClick={() => setDeleting(row.id)}>
+                {fancy && <Trash2 size={17} aria-hidden="true" />}
                 {t("common.delete")}
               </Button>
             </div>

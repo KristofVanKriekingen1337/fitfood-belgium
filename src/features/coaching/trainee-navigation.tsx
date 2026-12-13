@@ -5,6 +5,7 @@ const sections = [
   { id: "overview", path: "", label: "coaching.traineeOverview" },
   { id: "progress", path: "/progress", label: "reporting.title" },
   { id: "body", path: "/progress?tab=body", label: "reporting.body" },
+  { id: "chat", path: "?tab=chat", label: "coaching.conversation" },
   { id: "videos", path: "?tab=videos", label: "coaching.videoFeedback" },
   { id: "notes", path: "?tab=notes", label: "coaching.notes" },
 ] as const;

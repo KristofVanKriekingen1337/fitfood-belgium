@@ -324,3 +324,124 @@ it("limits each video and conversation to its participants and ends trainer acce
   await db.exec("reset role");
   expect((await db.query(notifications, [video!.id])).rows).toEqual([]);
 });
+
+it("scopes chat, receipts, attachments and idempotent retries to active participants", async () => {
+  await db.exec("reset role;begin");
+  try {
+    const send = "select public.send_coaching_message($1,$2,$3,$4) as id";
+    const read = "select body,author_id,read_at from public.coaching_messages";
+    const unread = "select unread::int from public.unread_coaching_messages()";
+    const input = [
+      otherRelation,
+      relation,
+      "Please review https://youtu.be/0123456789a",
+      ["0123456789a"],
+    ];
+    await actor(db, trainee);
+    const first = (await db.query<{ id: number }>(send, input)).rows[0]!.id;
+    expect((await db.query(send, input)).rows).toEqual([{ id: first }]);
+    expect(
+      (
+        await db.query(
+          "select id from public.coaching_videos where message_id=$1",
+          [first],
+        )
+      ).rows,
+    ).toHaveLength(1);
+    await db.exec("savepoint retry");
+    await expect(
+      db.query(send, [...input.slice(0, 3), []]),
+    ).rejects.toMatchObject({ code: "22023" });
+    await db.exec("rollback to retry");
+    const receipt =
+      "select public.read_coaching_messages($1,array[$2::bigint])";
+    await db.query(receipt, [otherRelation, first]);
+    expect((await db.query(read)).rows).toEqual([
+      { body: input[2], author_id: trainee, read_at: null },
+    ]);
+    expect((await db.query(unread)).rows).toEqual([]);
+    await actor(db, trainer);
+    expect((await db.query(read)).rows).toEqual([]);
+    await db.query(receipt, [otherRelation, first]);
+    await actor(db, otherTrainer);
+    expect((await db.query(unread)).rows).toEqual([{ unread: 1 }]);
+    await db.query(receipt, [otherRelation, first]);
+    expect((await db.query(unread)).rows).toEqual([]);
+    await db.query(send, [
+      otherRelation,
+      otherRelation,
+      "Reply",
+      ["abcdefghijk"],
+    ]);
+    await actor(db, trainee);
+    expect((await db.query(unread)).rows).toEqual([{ unread: 1 }]);
+    expect((await db.query(read)).rows).toHaveLength(2);
+    expect(
+      (
+        await db.query(
+          "delete from public.coaching_videos where author_id=$1 returning id",
+          [otherTrainer],
+        )
+      ).rows,
+    ).toEqual([]);
+    expect(
+      (
+        await db.query(
+          "select id from public.coaching_videos where author_id=$1",
+          [otherTrainer],
+        )
+      ).rows,
+    ).toHaveLength(1);
+    await db.exec("reset role");
+    await db.query(
+      "update private.account_controls set status='suspended' where user_id=$1",
+      [otherTrainer],
+    );
+    await actor(db, trainee);
+    expect((await db.query(read)).rows).toEqual([]);
+    await db.exec("reset role");
+    await db.query(
+      "update private.account_controls set status='active' where user_id=$1",
+      [otherTrainer],
+    );
+    await actor(db, trainee);
+    await db.query("select public.change_coaching($1,'disconnected')", [
+      otherRelation,
+    ]);
+    await actor(db, otherTrainer);
+    expect((await db.query(read)).rows).toEqual([]);
+    expect((await db.query(unread)).rows).toEqual([]);
+    await expect(
+      db.query(send, [otherRelation, relation, "Disconnected", []]),
+    ).rejects.toMatchObject({ code: "42501" });
+    await db.exec("rollback");
+  } catch (error) {
+    await db.exec("rollback");
+    throw error;
+  }
+  const send = "select public.send_coaching_message($1,$2,'test',$3)";
+  for (const [who, thread] of [
+    [trainer, otherRelation],
+    [pendingTrainer, pendingRelation],
+    [trainee, pendingRelation],
+    [undefined, otherRelation],
+  ]) {
+    await actor(db, who);
+    await expect(db.query(send, [thread, relation, []])).rejects.toMatchObject({
+      code: "42501",
+    });
+  }
+  await actor(db, trainee);
+  await expect(
+    db.query(send, [otherRelation, relation, ["abcdefghijk", "bad"]]),
+  ).rejects.toMatchObject({ code: "23514" });
+  expect(
+    (await db.query("select id from public.coaching_messages")).rows,
+  ).toEqual([]);
+  await expect(
+    db.query(
+      "insert into public.coaching_messages(relationship_id,author_id,client_id,body) values($1,$2,$3,'forged')",
+      [otherRelation, otherTrainer, relation],
+    ),
+  ).rejects.toMatchObject({ code: "42501" });
+});

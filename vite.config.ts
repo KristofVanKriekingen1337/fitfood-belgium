@@ -30,10 +30,11 @@ export default defineConfig(({ mode }) => {
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self'",
-    "img-src 'self' data:" +
+    "img-src 'self' data: https://i.ytimg.com/vi/" +
       (service
         ? " " + service + "/storage/v1/object/sign/exercise-images/"
         : ""),
+    "frame-src https://www.youtube-nocookie.com/embed/",
     "media-src 'self' blob:",
     "connect-src 'self'" + (service ? " " + service : ""),
     "object-src 'none'",

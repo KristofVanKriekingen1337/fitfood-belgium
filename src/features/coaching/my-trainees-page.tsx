@@ -3,11 +3,13 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { Avatar, Button, Field, Spinner } from "@/shared/ui";
+import { useUnread } from "./chat-api";
 import { myTrainees, rosterPageSize } from "./api";
 import { FeedbackError } from "./coaching-info";
 
 export function MyTraineesPage({ actor }: { actor: string }) {
   const { t } = useTranslation();
+  const unread = useUnread(actor);
   const [search, setSearch] = useState("");
   const [offset, setOffset] = useState(0);
   const term = search.trim();
@@ -58,6 +60,14 @@ export function MyTraineesPage({ actor }: { actor: string }) {
                   <p className="muted">@{trainee.username}</p>
                 </div>
               </div>
+              <Link
+                className="button button-outline"
+                to={"/my-trainees/" + trainee.id + "?tab=chat"}
+              >
+                {t("coaching.conversation")}
+                {unread(trainee.id) > 0 &&
+                  " · " + unread(trainee.id) + " " + t("coaching.unread")}
+              </Link>
             </article>
           ))}
           {(offset > 0 || roster.data.length > rosterPageSize) && (

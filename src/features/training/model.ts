@@ -69,6 +69,8 @@ export type Template = {
   deload: boolean;
 };
 export type Program = {
+  assigned_by?: string | null;
+  assigned_at?: string | null;
   id: string;
   owner_id: string;
   name: string;

@@ -18,14 +18,19 @@ import {
   shareCoachingVideo,
 } from "./feedback-api";
 import type { CoachingVideo, VideoInput } from "./feedback-api";
+import { VideoPlayer } from "./video-player";
 import { replySchema, videoSchema } from "./feedback-model";
 
 function ShareVideoForm({
   trainers,
   timezone,
+  fixed,
+  initial,
   onShared,
 }: {
   trainers: Relationship[];
+  fixed?: string;
+  initial?: string;
   timezone: string;
   onShared: () => void;
 }) {
@@ -37,14 +42,22 @@ function ShareVideoForm({
   } = useForm({
     resolver: zodResolver(videoSchema),
     defaultValues: {
-      relationship_id: trainers.length === 1 ? trainers[0]!.id : "",
+      relationship_id:
+        fixed ?? initial ?? (trainers.length === 1 ? trainers[0]!.id : ""),
+      title: "",
       url: "",
       recorded_on: localDay(timezone),
       caption: "",
     },
   });
+  const retry = useRef({ key: "", id: "" });
   const share = useMutation({
-    mutationFn: (video: VideoInput) => shareCoachingVideo(video),
+    mutationFn: (video: VideoInput) => {
+      const key = JSON.stringify(video);
+      if (retry.current.key !== key)
+        retry.current = { key, id: crypto.randomUUID() };
+      return shareCoachingVideo(video, retry.current.id);
+    },
     onSuccess: onShared,
   });
   return (
@@ -53,18 +66,27 @@ function ShareVideoForm({
       onSubmit={handleSubmit((video) => share.mutate(video))}
     >
       <h3>{t("coaching.shareVideo")}</h3>
-      <Select
-        label={t("coaching.trainer")}
-        required
-        {...register("relationship_id")}
-      >
-        <option value="">{t("coaching.chooseTrainer")}</option>
-        {trainers.map((row) => (
-          <option key={row.id} value={row.id}>
-            {row.display_name} (@{row.username})
-          </option>
-        ))}
-      </Select>
+      {fixed ? (
+        <input type="hidden" {...register("relationship_id")} />
+      ) : (
+        <Select
+          label={t("coaching.trainer")}
+          required
+          {...register("relationship_id")}
+        >
+          <option value="">{t("coaching.chooseTrainer")}</option>
+          {trainers.map((row) => (
+            <option key={row.id} value={row.id}>
+              {row.display_name} (@{row.username})
+            </option>
+          ))}
+        </Select>
+      )}
+      <Field
+        label={t("coaching.videoTitle")}
+        maxLength={120}
+        {...register("title")}
+      />
       {errors.relationship_id && (
         <p className="field-error" role="alert">
           {t("coaching.chooseTrainer")}
@@ -270,6 +292,7 @@ function VideoRecord({
     dateStyle: "medium",
     timeZone: "UTC",
   });
+  const ownVideo = video.author_id ? video.author_id === actor : trainee;
   const day = date.format(new Date(`${video.recorded_on}T00:00:00Z`));
   return (
     <article
@@ -281,23 +304,16 @@ function VideoRecord({
       <div className="heading-actions">
         <div>
           <h3 id={dateId}>
+            {video.title && video.title + " · "}
             <time dateTime={video.recorded_on}>{day}</time>
           </h3>
           <p className="muted">
-            {t(trainee ? "coaching.videoSentTo" : "coaching.videoSentBy", {
+            {t(ownVideo ? "coaching.videoSentTo" : "coaching.videoSentBy", {
               name: peer,
             })}
           </p>
         </div>
         <div className="actions">
-          <a
-            className="text-link"
-            href={`https://www.youtube.com/watch?v=${video.youtube_id}`}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {t("coaching.watchOnYouTube")}
-          </a>
           <Button
             variant="outline"
             aria-expanded={open}
@@ -308,6 +324,7 @@ function VideoRecord({
           </Button>
         </div>
       </div>
+      <VideoPlayer id={video.youtube_id} title={video.title || day} />
       {video.caption && <p>{video.caption}</p>}
       {!active && <p className="muted">{t("coaching.videoReadOnly")}</p>}
       <div id={region} className="form-stack" hidden={!open}>
@@ -319,14 +336,14 @@ function VideoRecord({
             canReply={active}
           />
         )}
-        {open && trainee && !confirm && (
+        {open && trainee && ownVideo && !confirm && (
           <div className="actions">
             <Button variant="ghost" onClick={() => setConfirm(true)}>
               {t("coaching.removeVideo")}
             </Button>
           </div>
         )}
-        {open && trainee && confirm && (
+        {open && trainee && ownVideo && confirm && (
           <div className="form-stack">
             <p>{t("coaching.removeVideoConfirm")}</p>
             <div className="actions">
@@ -363,10 +380,17 @@ export function VideoFeedback({
 }: { actor: string } & FeedbackScope) {
   const { t } = useTranslation();
   const client = useQueryClient();
-  const [adding, setAdding] = useState(false);
+
   const [offset, setOffset] = useState(0);
   const [params, setParams] = useSearchParams();
   const selection = params.get("video");
+  const adding = params.has("share");
+  function setAdding(value: boolean) {
+    const next = new URLSearchParams(params);
+    if (value) next.set("share", "1");
+    else next.delete("share");
+    setParams(next, { replace: true });
+  }
   const selected = z.uuid().safeParse(selection);
   const relationship = "relationship" in scope ? scope.relationship : "";
   const trainers =
@@ -375,18 +399,20 @@ export function VideoFeedback({
           (row) => row.trainee_id === actor && row.status === "accepted",
         )
       : [];
+  const preferred = trainers.find((row) => row.id === params.get("coach"));
+  const filter = relationship || preferred?.id || "";
   const videosKey = ["coaching-videos", actor];
   const videos = useQuery({
-    queryKey: [...videosKey, relationship, selection, offset],
+    queryKey: [...videosKey, filter, selection, offset],
     queryFn: () =>
-      getCoachingVideos(actor, relationship, selected.data ?? "", offset),
+      getCoachingVideos(actor, filter, selected.data ?? "", offset),
     enabled: selection === null || selected.success,
     refetchInterval: 30000,
     gcTime: 0,
   });
 
   async function refresh() {
-    setAdding(false);
+    if (adding) setAdding(false);
     setOffset(0);
     await client.invalidateQueries({ queryKey: videosKey });
   }
@@ -394,6 +420,8 @@ export function VideoFeedback({
   function showAll() {
     const next = new URLSearchParams(params);
     next.delete("video");
+    next.delete("coach");
+    next.delete("share");
     if (relationship) next.set("tab", "videos");
     setParams(next, { replace: true });
   }
@@ -401,19 +429,35 @@ export function VideoFeedback({
   return (
     <section className="form-stack" aria-labelledby="video-feedback">
       <div className="heading-actions">
-        <h2 id="video-feedback">{t("coaching.videoFeedback")}</h2>
+        <h2 id="video-feedback">
+          {t(relationship ? "coaching.videoFeedback" : "coaching.sharedVideos")}
+        </h2>
         {selection !== null ? (
           <Button variant="outline" onClick={showAll}>
             {t("coaching.allVideos")}
           </Button>
         ) : (
-          trainers.length > 0 && (
+          (trainers.length > 0 || relationship) && (
             <Button aria-expanded={adding} onClick={() => setAdding(!adding)}>
               {t(adding ? "common.cancel" : "coaching.addVideo")}
             </Button>
           )
         )}
       </div>
+      {preferred && selection === null && !adding && (
+        <div className="actions">
+          <strong>{preferred.display_name}</strong>
+          <Button
+            variant="outline"
+            onClick={() => {
+              setOffset(0);
+              showAll();
+            }}
+          >
+            {t("coaching.allVideos")}
+          </Button>
+        </div>
+      )}
       {"connections" in scope && !trainers.length && selection === null && (
         <p className="muted">{t("coaching.videoNeedsTrainer")}</p>
       )}
@@ -423,14 +467,25 @@ export function VideoFeedback({
             {t("coaching.videoUnavailable")}
           </p>
         )}
-      {"timezone" in scope &&
-        adding &&
-        trainers.length > 0 &&
+      {adding &&
+        (trainers.length > 0 || relationship) &&
         selection === null && (
           <ShareVideoForm
             trainers={trainers}
-            timezone={scope.timezone}
-            onShared={() => void refresh()}
+            timezone={
+              "timezone" in scope
+                ? scope.timezone
+                : Intl.DateTimeFormat().resolvedOptions().timeZone
+            }
+            fixed={relationship || undefined}
+            initial={preferred?.id}
+            onShared={() => {
+              if (preferred) {
+                showAll();
+                setOffset(0);
+                void client.invalidateQueries({ queryKey: videosKey });
+              } else void refresh();
+            }}
           />
         )}
       {videos.isLoading && <Spinner />}

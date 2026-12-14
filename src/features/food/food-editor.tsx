@@ -4,7 +4,7 @@ import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Field, Notice, Select } from "@/shared/ui";
 import { saveFood, searchFoods } from "./api";
-import { Plus, Save, X, Info } from "lucide-react";
+import { Plus, Save, X, Info, Trash2, Undo2 } from "lucide-react";
 import { categoryName } from "./format";
 import { FoodPreview } from "./food-display";
 import type { CatalogKey } from "./model";
@@ -97,6 +97,8 @@ export function FoodEditor({ id, categories, food, barcode, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const dirty = useRef(false);
+  const discardDialog = useRef<HTMLDialogElement>(null);
+  const resumeNavigation = useRef(false);
   const [preview, setPreview] = useState(() => new FormData());
   const [invalid, setInvalid] = useState("");
   useLayoutEffect(() => {
@@ -105,28 +107,6 @@ export function FoodEditor({ id, categories, food, barcode, onClose }: Props) {
     setPreview(new FormData(form.current!));
     return () => modal.close();
   }, []);
-  useEffect(() => {
-    const url = location.href;
-    const warn = (event: BeforeUnloadEvent) => {
-      if (dirty.current) event.preventDefault();
-    };
-    function back(event: PopStateEvent) {
-      if (
-        dirty.current &&
-        location.href !== url &&
-        !window.confirm(t("food.discard"))
-      ) {
-        event.stopImmediatePropagation();
-        history.pushState(history.state, "", url);
-      }
-    }
-    window.addEventListener("popstate", back, true);
-    window.addEventListener("beforeunload", warn);
-    return () => {
-      window.removeEventListener("popstate", back, true);
-      window.removeEventListener("beforeunload", warn);
-    };
-  }, [t]);
   const [problem, setProblem] = useState("");
   const [checking, setChecking] = useState(false);
   const [basis, setBasis] = useState<FoodInput["basis"]>(food?.basis ?? "g");
@@ -155,6 +135,29 @@ export function FoodEditor({ id, categories, food, barcode, onClose }: Props) {
       onClose(true);
     },
   });
+  const busy = checking || commit.isPending;
+  useEffect(() => {
+    const url = location.href;
+    const editorState = history.state;
+    const warn = (event: BeforeUnloadEvent) => {
+      if (dirty.current) event.preventDefault();
+    };
+    function back(event: Event) {
+      if (dirty.current && location.href !== url) {
+        event.preventDefault();
+        history.pushState(editorState, "", url);
+        if (busy) return;
+        resumeNavigation.current = true;
+        discardDialog.current?.showModal();
+      }
+    }
+    window.addEventListener("fitfood:before-history-change", back);
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      window.removeEventListener("fitfood:before-history-change", back);
+      window.removeEventListener("beforeunload", warn);
+    };
+  }, [busy]);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setProblem("");
@@ -219,10 +222,17 @@ export function FoodEditor({ id, categories, food, barcode, onClose }: Props) {
     }
   }
 
-  const busy = checking || commit.isPending;
   function cancel() {
-    if (!busy && (!dirty.current || window.confirm(t("food.discard"))))
-      onClose();
+    if (busy) return;
+    if (!dirty.current) return onClose();
+    resumeNavigation.current = false;
+    discardDialog.current?.showModal();
+  }
+  function discard() {
+    dirty.current = false;
+    discardDialog.current?.close();
+    onClose();
+    if (resumeNavigation.current) history.back();
   }
   function changed() {
     dirty.current = true;
@@ -545,6 +555,28 @@ export function FoodEditor({ id, categories, food, barcode, onClose }: Props) {
           </div>
         </footer>
       </form>
+      <dialog
+        ref={discardDialog}
+        className="food-discard"
+        aria-labelledby="discard-title"
+        aria-describedby="discard-message"
+        onCancel={(event) => event.stopPropagation()}
+      >
+        <span className="catalog-symbol">
+          <Trash2 size={26} aria-hidden />
+        </span>
+        <h2 id="discard-title">{t("food.discard")}</h2>
+        <p id="discard-message">{t("food.discardMessage")}</p>
+        <div className="actions">
+          <Button onClick={() => discardDialog.current?.close()}>
+            <Undo2 size={18} aria-hidden />
+            {t("food.keepEditing")}
+          </Button>
+          <Button variant="outline" onClick={discard}>
+            {t("food.discardAction")}
+          </Button>
+        </div>
+      </dialog>
     </dialog>
   );
 }

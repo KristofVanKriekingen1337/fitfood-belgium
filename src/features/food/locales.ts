@@ -11,6 +11,9 @@ export const foodEn = {
   saveFood: "Save food",
   saved: "Food saved.",
   discard: "Discard unsaved changes?",
+  discardMessage: "Your changes to this food will be lost.",
+  keepEditing: "Keep editing",
+  discardAction: "Discard changes",
   invalidNumber:
     "Enter a nonnegative amount with up to 3 decimals. Check the value per 100 units.",
   invalidReference: "Enter an amount between 0.001 and 100,000.",
@@ -127,7 +130,10 @@ export const foodNl: typeof foodEn = {
     "Verzadigd en onverzadigd vet maken deel uit van het totale vet. Vul alleen de waarden op het etiket in.",
   saveFood: "Voedingsmiddel opslaan",
   saved: "Voedingsmiddel opgeslagen.",
-  discard: "Niet-opgeslagen wijzigingen verwijderen?",
+  discard: "Wijzigingen verwerpen?",
+  discardMessage: "Je wijzigingen aan dit voedingsmiddel gaan verloren.",
+  keepEditing: "Verder bewerken",
+  discardAction: "Wijzigingen verwerpen",
   invalidNumber:
     "Vul een niet-negatieve waarde met maximaal 3 decimalen in. Controleer de waarde per 100 eenheden.",
   invalidReference: "Vul een hoeveelheid tussen 0,001 en 100.000 in.",

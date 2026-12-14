@@ -1,4 +1,36 @@
 export const foodEn = {
+  carbShort: "Carbs",
+  fiber: "Fiber",
+  sugar: "Sugar",
+  salt: "Salt",
+  reference: "Reference amount",
+  preview: "Preview",
+  extra: "Additional nutrition (optional)",
+  fatHelp:
+    "Saturated and unsaturated fat are parts of total fat. Enter only the amounts listed on the label.",
+  saveFood: "Save food",
+  saved: "Food saved.",
+  discard: "Discard unsaved changes?",
+  invalidNumber:
+    "Enter a nonnegative amount with up to 3 decimals. Check the value per 100 units.",
+  invalidReference: "Enter an amount between 0.001 and 100,000.",
+  invalidName: "Enter a name of 2 to 120 characters.",
+  choose: "Choose a category",
+  details: "Nutrition and details",
+  compareShort: "Compare",
+  mixed:
+    "Compare foods with the same unit. Clear your selection to switch between grams and milliliters.",
+  translations: "Translations and description",
+  all: "All foods",
+  searchHint: "Search by name, brand or barcode",
+  per: "Per {{amount}} {{unit}}",
+  range: "Showing {{start}}–{{end}}",
+  newHint: "Enter the values on the label. Leave unknown values blank.",
+  optional: "Optional",
+  close: "Close",
+  portions: "Serving",
+  filters: "More categories",
+  food: "Food",
   title: "Food database",
   subtitle: "Find foods, compare nutrition and save your favorites.",
   search: "Search foods or enter a barcode",
@@ -62,7 +94,7 @@ export const foodEn = {
   invalidLink:
     "Enter a valid website URL starting with https:// or http://, or leave it blank.",
   invalidFats:
-    "The known fat components must not exceed total fat by more than 0.5 g.",
+    "Neither fat component may exceed total fat. Check their sum too (up to 0.5 g rounding per 100 g or ml).",
   pendingDuplicates: "Similar foods may already exist.",
   saveAnyway: "Save as a separate food",
   blankNutrients: "Leave unknown values blank.",
@@ -84,6 +116,38 @@ export const foodEn = {
 };
 
 export const foodNl: typeof foodEn = {
+  carbShort: "Koolhydr.",
+  fiber: "Vezels",
+  sugar: "Suiker",
+  salt: "Zout",
+  reference: "Referentiehoeveelheid",
+  preview: "Voorbeeld",
+  extra: "Extra voedingswaarden (optioneel)",
+  fatHelp:
+    "Verzadigd en onverzadigd vet maken deel uit van het totale vet. Vul alleen de waarden op het etiket in.",
+  saveFood: "Voedingsmiddel opslaan",
+  saved: "Voedingsmiddel opgeslagen.",
+  discard: "Niet-opgeslagen wijzigingen verwijderen?",
+  invalidNumber:
+    "Vul een niet-negatieve waarde met maximaal 3 decimalen in. Controleer de waarde per 100 eenheden.",
+  invalidReference: "Vul een hoeveelheid tussen 0,001 en 100.000 in.",
+  invalidName: "Vul een naam van 2 tot 120 tekens in.",
+  choose: "Kies een categorie",
+  details: "Voedingswaarden en details",
+  compareShort: "Vergelijk",
+  mixed:
+    "Vergelijk voeding met dezelfde eenheid. Wis je selectie om tussen gram en milliliter te wisselen.",
+  translations: "Vertalingen en beschrijving",
+  all: "Alle voeding",
+  searchHint: "Zoek op naam, merk of barcode",
+  per: "Per {{amount}} {{unit}}",
+  range: "Resultaten {{start}}–{{end}}",
+  newHint: "Vul de waarden van het etiket in. Laat onbekende waarden leeg.",
+  optional: "Optioneel",
+  close: "Sluiten",
+  portions: "Portie",
+  filters: "Meer categorieën",
+  food: "Voedingsmiddel",
   title: "Voedingsdatabase",
   subtitle: "Zoek voeding, vergelijk voedingswaarden en bewaar je favorieten.",
   search: "Zoek voeding of voer een barcode in",
@@ -148,7 +212,7 @@ export const foodNl: typeof foodEn = {
   invalidLink:
     "Vul een geldige website-URL in die begint met https:// of http://, of laat het veld leeg.",
   invalidFats:
-    "De bekende vetcomponenten mogen het totale vet met maximaal 0,5 g overschrijden.",
+    "Geen van beide vetten mag het totale vet overschrijden. Controleer ook de som (maximaal 0,5 g afronding per 100 g of ml).",
   pendingDuplicates: "Vergelijkbare voedingsmiddelen bestaan mogelijk al.",
   saveAnyway: "Opslaan als apart voedingsmiddel",
   blankNutrients: "Laat onbekende waarden leeg.",

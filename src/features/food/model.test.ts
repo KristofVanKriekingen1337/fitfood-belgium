@@ -1,5 +1,12 @@
 import { expect, it } from "vitest";
-import { asDecimal, balancedFats, metricValue, safeUrl } from "./model";
+import {
+  asDecimal,
+  foodInput,
+  portionValue,
+  balancedFats,
+  metricValue,
+  safeUrl,
+} from "./model";
 
 const example = {
   kcal: 200,
@@ -26,4 +33,44 @@ it("reads localized decimals and only accepts safe purchase link schemes", () =>
   expect(asDecimal("1,2.5")).toBeNaN();
   expect(safeUrl("javascript:alert(1)")).toBe(false);
   expect(safeUrl("https://example.test/")).toBe(true);
+});
+
+it("validates the label before converting portions and leaves omitted nutrients unknown", () => {
+  const label = {
+    ...example,
+    name: "Apple",
+    category_id: "fruit",
+    name_en: null,
+    name_nl: null,
+    brand: null,
+    description: null,
+    basis: "g",
+    reference_amount: 30,
+    fat: 1,
+    saturated: 0.5,
+    unsaturated: 0.65,
+    fiber: null,
+    sugar: 0,
+    salt: null,
+    servings: [{ name: "Slice", quantity: 25 }],
+    links: [{ retailer: "", url: "https://shop.example/" }],
+    barcodes: ["00012345"],
+  };
+  expect(foodInput.parse(label)).toEqual(label);
+  expect(portionValue(null, 20)).toBeNull();
+  expect(portionValue(0, 20)).toBe(0);
+  expect(portionValue(28.4, 30)).toBe(8.52);
+  for (const invalid of [
+    { name: "" },
+    { category_id: "" },
+    { reference_amount: 0 },
+    { unsaturated: 0.651 },
+    { saturated: 1.01, unsaturated: null },
+    { unsaturated: 1.01, saturated: null },
+    { fiber: -0.1 },
+    { links: [{ retailer: "", url: "https://user@host" }] },
+    { servings: [{ name: "Cup", quantity: -1 }] },
+  ]) {
+    expect(foodInput.safeParse({ ...label, ...invalid }).success).toBe(false);
+  }
 });

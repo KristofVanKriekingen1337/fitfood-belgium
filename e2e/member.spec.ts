@@ -2575,7 +2575,7 @@ async function exerciseDatedDiary(page: Page, theme: "basic" | "fancy") {
   await page.getByLabel("Grams", { exact: true }).fill("38");
   await expect(page.getByLabel("Barcodes (optional)")).toBeEmpty();
   await expect(page.getByLabel("URL (optional)")).toBeEmpty();
-  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await page.getByRole("button", { name: "Save food", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Create food" })).toBeHidden();
   expect(savedFood).toMatchObject({
     basis: "g",
@@ -3503,3 +3503,241 @@ for (const trainer of [true, false]) {
     });
   });
 }
+
+test("food catalog previews, saves, compares, filters and edits a label", async ({
+  page,
+}, testInfo) => {
+  const categories = [
+    "Snacks",
+    "Fruits",
+    "Vegetables",
+    "Grains",
+    "Meat",
+    "Dairy",
+    "Drinks",
+  ].map((name) => ({
+    id: name === "Fruits" ? "fruit" : name.toLowerCase(),
+    name_en: name,
+    name_nl: name,
+  }));
+  const base = {
+    name: "Apple",
+    category_id: "fruit",
+    basis: "g",
+    brand: null,
+    description: null,
+    name_en: null,
+    name_nl: null,
+    reference_amount: 100,
+    kcal: 52,
+    protein: 0.3,
+    carbs: 13.8,
+    fat: 0.2,
+    saturated: null,
+    unsaturated: null,
+    fiber: null,
+    sugar: null,
+    salt: null,
+    servings: [],
+    links: [],
+    barcodes: [],
+  } satisfies FoodInput;
+  let saved: FoodInput | undefined;
+  let favorite = false;
+  await page.route("**/rest/v1/**", async (route) => {
+    const req = route.request();
+    if (req.method() === "OPTIONS") return route.fallback();
+    const path = new URL(req.url()).pathname;
+    if (path.endsWith("food_categories"))
+      return route.fulfill({ json: categories });
+    if (path.endsWith("food_favorites")) {
+      if (req.method() !== "GET") favorite = req.method() === "POST";
+      return route.fulfill({ json: favorite ? [{ food_id: "mine" }] : [] });
+    }
+    if (path.endsWith("save_food")) {
+      const { p_id, p_food } = req.postDataJSON();
+      expect(p_id).toBe(saved ? "mine" : null);
+      saved = p_food;
+      return route.fulfill({ json: "mine" });
+    }
+    if (!path.endsWith("search_foods")) return route.fallback();
+    const { p_category, p_search, p_favorites } = req.postDataJSON();
+    const rows = [
+      { ...base, id: "apple" },
+      { ...base, name: "Milk", id: "milk", basis: "ml", category_id: "dairy" },
+      { ...base, name: "Chicken breast", category_id: "meat", id: "chicken" },
+      ...(saved ? [{ ...saved, id: "mine", creator_id: member }] : []),
+    ];
+    return route.fulfill({
+      json: rows.filter(
+        (r) =>
+          (!p_category || r.category_id === p_category) &&
+          (!p_favorites || (favorite && r.id === "mine")) &&
+          (!p_search ||
+            [r.name, r.brand, ...r.barcodes].some((s) =>
+              s?.includes(p_search),
+            )),
+      ),
+    });
+  });
+  await page.goto("./#/foods");
+  await expect(page.getByRole("article")).toHaveCount(3);
+  await expect(page.getByRole("button", { name: /Edit food/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Create food" }).click();
+  const dialog = page.getByRole("dialog");
+  const preview = dialog.getByRole("region", { name: "Preview" });
+  await dialog.getByLabel("Food name").fill("Choco Bites");
+  await dialog.getByLabel("Category").selectOption("snacks");
+  await dialog.getByLabel("Calories (kcal)").fill("435");
+  await dialog.getByLabel("Protein (g)").fill("28,4");
+  await dialog.getByLabel("Total fat (g)").fill("22");
+  await dialog.getByLabel("Saturated fat (g)", { exact: true }).fill("22.1");
+  const save = dialog.getByRole("button", { name: "Save food" });
+  await save.click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await dialog.getByLabel("Saturated fat (g)", { exact: true }).fill("8.6");
+  await expect(preview).toContainText("28.4 g");
+  await expect(preview).toContainText("—");
+  await expect(dialog.getByLabel("Sugar (g)")).toBeHidden();
+  await dialog.getByText("Additional nutrition (optional)").click();
+  await dialog.getByLabel("Sugar (g)").fill("0");
+  await dialog.getByLabel("Salt (g)").fill("0.25");
+  await dialog.evaluate((el) => (el.scrollTop = 0));
+  await page.screenshot({
+    path: testInfo.outputPath("label.png"),
+    scale: "css",
+  });
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+  expect(
+    (await new AxeBuilder({ page }).include(".food-modal").analyze())
+      .violations,
+  ).toEqual([]);
+  await dialog.getByLabel("Size name").fill("Scoop");
+  await dialog.getByLabel("Grams", { exact: true }).fill("30");
+  await dialog.getByLabel("Barcodes (optional)").fill("00123456\n00765432");
+  await dialog
+    .getByLabel("URL (optional)")
+    .fill("https://shop.example/product");
+  await dialog.getByRole("button", { name: "Add purchase link" }).click();
+  const second = dialog.getByLabel("URL (optional)").nth(1);
+  await second.fill("invalid");
+  await save.click();
+  await expect(second).toHaveAttribute("aria-invalid", "true");
+  await dialog.getByRole("button", { name: "Remove link 2" }).click();
+  await dialog.getByRole("button", { name: "Add size" }).click();
+  await dialog.getByLabel("Size name").nth(1).fill("Double scoop");
+  await dialog.getByLabel("Grams", { exact: true }).nth(1).fill("60");
+  await save.click();
+  await expect(dialog).toBeHidden();
+  expect(saved).toMatchObject({
+    name: "Choco Bites",
+    brand: null,
+    protein: 28.4,
+    sugar: 0,
+    carbs: null,
+    unsaturated: null,
+    salt: 0.25,
+    barcodes: ["00123456", "00765432"],
+    servings: [
+      { name: "Scoop", quantity: 30 },
+      { name: "Double scoop", quantity: 60 },
+    ],
+  });
+  await expect(page.getByRole("article")).toHaveCount(4);
+  await page.screenshot({
+    path: testInfo.outputPath("catalog.png"),
+    scale: "css",
+  });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  expect(
+    (await new AxeBuilder({ page }).include(".food-catalog").analyze())
+      .violations,
+  ).toEqual([]);
+  await page.getByRole("button", { name: "Snacks", exact: true }).click();
+  await expect(page.getByRole("article")).toHaveCount(1);
+  await page.getByRole("button", { name: /^Choco Bites/ }).click();
+  await page.getByLabel("Serving", { exact: true }).selectOption("Scoop");
+  await expect(page.getByText("8.52 g")).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "shop.example" }),
+  ).toHaveAttribute("href", "https://shop.example/product");
+  await page
+    .getByRole("button", { name: "Add Choco Bites to favorites" })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Remove Choco Bites from favorites" }),
+  ).toBeVisible();
+  await page.getByRole("checkbox", { name: /Include Choco/ }).check();
+  await page.getByRole("button", { name: "All foods" }).click();
+  await expect(
+    page.getByRole("checkbox", { name: /Include Milk/ }),
+  ).toBeDisabled();
+  await page.getByRole("checkbox", { name: /Include Apple/ }).check();
+  await expect(
+    page.getByRole("table").getByText("Protein per 100 kcal"),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Favorites", exact: true }).click();
+  await expect(page.getByRole("article")).toHaveCount(1);
+  await page.getByRole("button", { name: /Edit food/ }).click();
+  await dialog.getByLabel("Brand (optional)").fill("Harvest");
+  page.once("dialog", (prompt) => prompt.dismiss());
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+  await save.click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("article")).toContainText("Harvest");
+});
+
+test.describe("Dutch food catalog", () => {
+  test.use({ language: "nl", reducedMotion: "reduce" });
+  test("keeps a manually entered barcode after camera denial on a tablet", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 820, height: 1024 });
+    await page.route("**/food_categories?**", (route) =>
+      route.fulfill({
+        json: [
+          { id: "dairy", name_en: "Dairy", name_nl: "Zuivel" },
+          { id: "fruit", name_en: "Fruits", name_nl: "Fruit" },
+        ],
+      }),
+    );
+    await page.goto("./#/foods");
+    await page.evaluate(() =>
+      Object.defineProperty(navigator, "mediaDevices", { value: undefined }),
+    );
+    await page.getByRole("button", { name: "Barcode scannen" }).click();
+    await expect(page.getByText(/Camera niet beschikbaar/)).toBeVisible();
+    const search = page.getByRole("searchbox");
+    await search.fill("00123456");
+    await page.waitForRequest(
+      (r) =>
+        r.url().includes("search_foods") &&
+        r.postData()?.includes("00123456") === true,
+    );
+    await page.getByRole("button", { name: "Voedingsmiddel aanmaken" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByLabel("Barcodes (optioneel)")).toHaveValue(
+      "00123456",
+    );
+    await dialog.getByLabel("Categorie").selectOption("dairy");
+    await dialog.getByLabel("Referentiehoeveelheid").fill("250");
+    await dialog.getByLabel("Basis voor voedingswaarden").selectOption("ml");
+    await dialog.getByLabel("Eiwitten (g)").fill("12,5");
+    const preview = dialog.getByRole("region", { name: "Voorbeeld" });
+    await expect(preview).toContainText("Zuivel · Per 250 ml");
+    await expect(preview).toContainText("12,5 g");
+    expect(
+      await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+    page.once("dialog", (prompt) => prompt.accept());
+    await dialog.getByRole("button", { name: "Annuleren" }).click();
+    await expect(dialog).toBeHidden();
+  });
+});

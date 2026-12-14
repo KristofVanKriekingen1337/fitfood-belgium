@@ -54,7 +54,15 @@ async function saveEntry(
 }
 
 beforeAll(async () => {
-  db = await migrate();
+  db = await migrate(async (legacy, filename) => {
+    if (!filename.endsWith("_food_reference_nutrition.sql")) return;
+    await legacy.exec(`
+      insert into public.food_categories values ('custom','Custom','Eigen');
+      insert into public.foods (name,category_id,basis,fat,saturated,servings) values
+      ('Legacy Rice','rice','g',2,2.1,'[{"name":"Bowl","quantity":125}]'),
+      ('Legacy Blend','custom','ml',null,null,'[]');
+    `);
+  });
   await db.query("insert into auth.users values ($1, now()), ($2, now())", [
     owner,
     neighbor,
@@ -192,6 +200,128 @@ describe("catalog and nutrition history", () => {
         JSON.stringify({ ...foodRequest, fat: 4, saturated: 5 }),
       ]),
     ).rejects.toMatchObject({ code: "23514" });
+  });
+
+  it("keeps historical foods, categories and serving definitions searchable", async () => {
+    await actor(db, owner);
+    const old = await db.query(
+      "select category_id,reference_amount::float,saturated::float,servings,salt from public.search_foods('Legacy','pasta')",
+    );
+    expect(old.rows).toEqual([
+      {
+        category_id: "rice",
+        reference_amount: 100,
+        saturated: 2.1,
+        servings: [{ name: "Bowl", quantity: 125 }],
+        salt: null,
+      },
+    ]);
+    expect(
+      (
+        await db.query(
+          "select category_id from public.search_foods('Legacy','other')",
+        )
+      ).rows,
+    ).toEqual([{ category_id: "custom" }]);
+    expect(
+      (
+        await db.query(
+          "select id from public.food_categories where mapped_to is null",
+        )
+      ).rows,
+    ).toHaveLength(24);
+  });
+
+  it("normalizes food labels, maps legacy categories and preserves optional fields on legacy edits", async () => {
+    await actor(db, owner);
+    const input = {
+      ...foodRequest,
+      name: "Crisp rice",
+      brand: "North Coast",
+      category_id: "rice",
+      reference_amount: 50,
+      salt: 0.25,
+      sugar: 0,
+      links: [{ url: "https://shop.example/item" }],
+    };
+    const save = (data: object, id: string | null = null) =>
+      db.query<{ id: string }>("select public.save_food($1,$2) id", [
+        id,
+        JSON.stringify(data),
+      ]);
+    const id = (await save(input)).rows[0]!.id;
+    const find = () =>
+      db.query(
+        "select id,category_id,reference_amount::float,protein::float, fiber, sugar::float, salt::float, links->0->>'retailer' retailer from public.search_foods('orth','pasta') where id=$1",
+        [id],
+      );
+    expect((await find()).rows[0]).toEqual({
+      id,
+      category_id: "pasta",
+      reference_amount: 50,
+      protein: 40,
+      fiber: null,
+      sugar: 0,
+      salt: 0.5,
+      retailer: "shop.example",
+    });
+    await db.query("insert into public.food_favorites(food_id) values($1)", [
+      id,
+    ]);
+    await save(
+      {
+        ...foodRequest,
+        category_id: "pasta",
+        brand: "North Coast",
+        name: "Crisp rice",
+      },
+      id,
+    );
+    expect((await find()).rows[0]).toMatchObject({
+      salt: 0.5,
+      protein: 20,
+      reference_amount: 50,
+    });
+    expect(
+      (
+        await db.query(
+          "select id from public.search_foods('risp',p_favorites=>true) where id=$1",
+          [id],
+        )
+      ).rows,
+    ).toHaveLength(1);
+    await save({
+      ...foodRequest,
+      reference_amount: 30,
+      fat: 1,
+      saturated: 0.5,
+      unsaturated: 0.65,
+    });
+    for (const invalid of [
+      { reference_amount: 0 },
+      { reference_amount: 1.1234 },
+      { reference_amount: null },
+      { reference_amount: 30, fat: 1, saturated: 0.5, unsaturated: 0.651 },
+      { fiber: -1 },
+      { sugar: -1 },
+      { salt: -1 },
+      { category_id: "" },
+      { fat: 4, saturated: 4.1 },
+      { fat: 4, unsaturated: 4.1 },
+      { fat: 4, saturated: 3, unsaturated: 1.6 },
+      { links: [{ url: "https://bad@host" }] },
+      { links: [{ url: "javascript:alert(1)" }] },
+      { servings: [{ name: "Cup", quantity: 0 }] },
+    ]) {
+      await expect(save({ ...foodRequest, ...invalid })).rejects.toMatchObject({
+        code: "23514",
+      });
+    }
+    await actor(db, neighbor);
+    await expect(save(input, id)).rejects.toMatchObject({ code: "42501" });
+    await expect(
+      db.query("select public.archive_food($1)", [id]),
+    ).rejects.toMatchObject({ code: "42501" });
   });
 
   it("preserves the original nutrient and serving basis until explicitly refreshed", async () => {

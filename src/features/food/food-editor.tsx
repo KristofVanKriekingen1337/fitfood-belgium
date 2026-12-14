@@ -1,10 +1,21 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useRef, useState, useLayoutEffect, useEffect } from "react";
 import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Field, Notice, Select } from "@/shared/ui";
 import { saveFood, searchFoods } from "./api";
-import { asDecimal, foodInput, nutrientKeys, safeUrl } from "./model";
+import { Plus, Save, X, Info } from "lucide-react";
+import { categoryName } from "./format";
+import { FoodPreview } from "./food-display";
+import type { CatalogKey } from "./model";
+import {
+  asDecimal,
+  foodInput,
+  nutrientKeys,
+  catalogKeys,
+  extraKeys,
+  portionValue,
+} from "./model";
 import type { Food, FoodCategory, FoodInput } from "./model";
 
 type Props = {
@@ -12,7 +23,7 @@ type Props = {
   categories: FoodCategory[];
   food?: Food;
   barcode?: string;
-  onClose: () => void;
+  onClose: (saved?: boolean) => void;
 };
 
 function splitRows(value: string) {
@@ -27,23 +38,28 @@ function formValues(data: FormData) {
   const rows = (name: string) =>
     data.getAll(name).map((value) => String(value).trim());
   const nutrients = Object.fromEntries(
-    nutrientKeys.map((key) => [key, asDecimal(text(key))]),
+    catalogKeys.map((key) => [key, asDecimal(text(key))]),
   );
   const amounts = rows("sizeAmount");
   const servings = rows("sizeName")
-    .map((name, index) => ({ name, quantity: asDecimal(amounts[index] ?? "") }))
+    .map((name, index) => ({
+      index,
+      name,
+      quantity: asDecimal(amounts[index] ?? ""),
+    }))
     .filter(({ name, quantity }) => name || quantity !== null);
   const retailers = rows("retailer");
   const links = rows("url")
     .map((url, index) => ({
-      retailer: retailers[index] || (safeUrl(url) ? new URL(url).hostname : ""),
+      index,
+      retailer: retailers[index] ?? "",
       url,
     }))
-    .filter(({ url }) => url);
+    .filter(({ url, retailer }) => url || retailer);
   const barcodes = splitRows(text("barcodes")).map((row) =>
     row.replace(/\s/g, ""),
   );
-  return foodInput.safeParse({
+  const parsed = foodInput.safeParse({
     name: text("name"),
     name_en: text("name_en") || null,
     name_nl: text("name_nl") || null,
@@ -51,14 +67,15 @@ function formValues(data: FormData) {
     description: text("description") || null,
     category_id: text("category_id"),
     basis: text("basis"),
+    reference_amount: asDecimal(text("reference_amount")),
     barcodes: [...new Set(barcodes)],
     servings,
     links,
     ...nutrients,
   });
+  return { parsed, servings, links };
 }
 
-const words = ["name", "brand", "name_en", "name_nl"] as const;
 const labels = {
   name: "food.name",
   brand: "food.brand",
@@ -67,6 +84,9 @@ const labels = {
 };
 
 const optionErrors: Record<string, string> = {
+  name: "food.invalidName",
+  category_id: "food.choose",
+  reference_amount: "food.invalidReference",
   servings: "food.invalidServing",
   barcodes: "food.invalidBarcode",
   links: "food.invalidLink",
@@ -74,6 +94,39 @@ const optionErrors: Record<string, string> = {
 
 export function FoodEditor({ id, categories, food, barcode, onClose }: Props) {
   const { t, i18n } = useTranslation();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const dirty = useRef(false);
+  const [preview, setPreview] = useState(() => new FormData());
+  const [invalid, setInvalid] = useState("");
+  useLayoutEffect(() => {
+    const modal = dialog.current!;
+    modal.showModal();
+    setPreview(new FormData(form.current!));
+    return () => modal.close();
+  }, []);
+  useEffect(() => {
+    const url = location.href;
+    const warn = (event: BeforeUnloadEvent) => {
+      if (dirty.current) event.preventDefault();
+    };
+    function back(event: PopStateEvent) {
+      if (
+        dirty.current &&
+        location.href !== url &&
+        !window.confirm(t("food.discard"))
+      ) {
+        event.stopImmediatePropagation();
+        history.pushState(history.state, "", url);
+      }
+    }
+    window.addEventListener("popstate", back, true);
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      window.removeEventListener("popstate", back, true);
+      window.removeEventListener("beforeunload", warn);
+    };
+  }, [t]);
   const [problem, setProblem] = useState("");
   const [checking, setChecking] = useState(false);
   const [basis, setBasis] = useState<FoodInput["basis"]>(food?.basis ?? "g");
@@ -99,20 +152,46 @@ export function FoodEditor({ id, categories, food, barcode, onClose }: Props) {
     mutationFn: (values: FoodInput) => saveFood(values, food?.id ?? null),
     onSuccess: async () => {
       await client.invalidateQueries({ queryKey: ["foods", id] });
-      onClose();
+      onClose(true);
     },
   });
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setProblem("");
-    const parsed = formValues(new FormData(event.currentTarget));
+    setInvalid("");
+    const { parsed, servings, links } = formValues(
+      new FormData(event.currentTarget),
+    );
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
+      const key = String(issue?.path[0]);
+      const position = Number(issue?.path[1] ?? 0);
+      const field =
+        key === "servings"
+          ? issue?.path[2] === "quantity"
+            ? "sizeAmount"
+            : "sizeName"
+          : key === "links"
+            ? "url"
+            : key;
+      const index =
+        key === "servings"
+          ? servings[position]?.index
+          : key === "links"
+            ? links[position]?.index
+            : undefined;
+      setInvalid(field + (index ?? ""));
       setProblem(
         issue?.message === "food.invalidFats"
           ? "food.invalidFats"
-          : (optionErrors[String(issue?.path[0])] ?? "food.invalidFood"),
+          : (optionErrors[key] ?? "food.invalidNumber"),
       );
+      const target = event.currentTarget.querySelectorAll<HTMLElement>(
+        '[name="' + field + '"]',
+      )[index ?? 0];
+      const details = target?.closest("details");
+      if (details) details.open = true;
+      target?.focus();
       return;
     }
     if (food) {
@@ -141,210 +220,331 @@ export function FoodEditor({ id, categories, food, barcode, onClose }: Props) {
   }
 
   const busy = checking || commit.isPending;
-  return (
-    <form
-      className="panel form-stack form-panel"
-      onSubmit={(event) => void submit(event)}
-      onChange={() => setDuplicates(undefined)}
-    >
-      <h2>{t(food ? "food.edit" : "food.add")}</h2>
-      <fieldset className="form-stack" disabled={busy}>
-        <div className="form-grid">
-          {words.map((key) => (
-            <Field
-              key={key}
-              name={key}
-              label={t(labels[key])}
-              defaultValue={food?.[key] ?? ""}
-              maxLength={key === "brand" ? 100 : 120}
-              required={key === "name"}
-            />
-          ))}
-        </div>
+  function cancel() {
+    if (!busy && (!dirty.current || window.confirm(t("food.discard"))))
+      onClose();
+  }
+  function changed() {
+    dirty.current = true;
+    setDuplicates(undefined);
+    setProblem("");
+    setInvalid("");
+    commit.reset();
+  }
+  function nutrientField(key: CatalogKey) {
+    return (
+      <div key={key} className="nutrient-input">
         <Field
-          name="description"
-          label={t("food.description")}
-          defaultValue={food?.description ?? ""}
-          maxLength={1000}
+          name={key}
+          label={
+            t("food." + key) + " (" + (key === "kcal" ? "kcal" : "g") + ")"
+          }
+          inputMode="decimal"
+          defaultValue={
+            portionValue(food?.[key], food?.reference_amount ?? 100) ?? ""
+          }
+          error={invalid === key ? t(problem) : undefined}
         />
-        <div className="form-grid">
-          <Select
-            name="category_id"
-            label={t("food.category")}
-            defaultValue={food?.category_id ?? "other"}
-          >
-            {categories.map((category) => (
-              <option key={category.id} value={category.id}>
-                {i18n.language === "nl" ? category.name_nl : category.name_en}
-              </option>
-            ))}
-          </Select>
-          <Select
-            name="basis"
-            label={t("food.basis")}
-            value={basis}
-            onChange={(event) =>
-              setBasis(event.target.value === "ml" ? "ml" : "g")
-            }
-          >
-            {["g", "ml"].map((unit) => (
-              <option value={unit} key={unit}>
-                {t("food.per100", { unit })}
-              </option>
-            ))}
-          </Select>
-        </div>
-        <p className="muted">{t("food.blankNutrients")}</p>
-        <div className="form-grid nutrition-fields">
-          {nutrientKeys.map((key) => (
-            <Field
-              key={key}
-              label={t("food." + key)}
-              name={key}
-              inputMode="decimal"
-              defaultValue={food?.[key] ?? ""}
-            />
-          ))}
-        </div>
-        <fieldset className="form-stack">
-          <legend>{t("food.servings")}</legend>
-          <p className="muted">{t("food.servingHelp")}</p>
-          {sizeRows.map((row, index) => (
-            <div className="form-stack" key={row}>
-              <div className="form-grid">
-                <Field
-                  name="sizeName"
-                  label={t("food.sizeName")}
-                  defaultValue={food?.servings[row]?.name}
-                  maxLength={60}
-                />
-                <Field
-                  name="sizeAmount"
-                  label={t(basis === "ml" ? "food.milliliters" : "food.grams")}
-                  inputMode="decimal"
-                  defaultValue={food?.servings[row]?.quantity}
-                />
-              </div>
-              <div className="actions">
-                <Button
-                  variant="ghost"
-                  aria-label={t("food.removeSizeAt", { index: index + 1 })}
-                  onClick={() => {
-                    setSizeRows(sizeRows.filter((item) => item !== row));
-                    setDuplicates(undefined);
-                  }}
-                >
-                  {t("food.removeSize")}
-                </Button>
-              </div>
-            </div>
-          ))}
-          <div className="actions">
-            <Button
-              variant="outline"
-              disabled={sizeRows.length >= 20}
-              onClick={() => {
-                const row = nextRow.current++;
-                setSizeRows([...sizeRows, row]);
-              }}
-            >
-              {t("food.addSize")}
-            </Button>
-          </div>
-        </fieldset>
-        <div className="field">
-          <label htmlFor="food-barcodes">{t("food.barcodesOptional")}</label>
-          <textarea
-            name="barcodes"
-            id="food-barcodes"
-            rows={2}
-            defaultValue={food?.barcodes.join("\n") ?? barcode}
-            aria-describedby="barcodes-help"
-          />
-          <span className="muted" id="barcodes-help">
-            {t("food.barcodeHelp")}
+        {(key === "saturated" || key === "unsaturated") && (
+          <details className="fat-info">
+            <summary aria-label={t("food." + key) + " · " + t("food.fatHelp")}>
+              <Info size={16} aria-hidden />
+            </summary>
+            <p>{t("food.fatHelp")}</p>
+          </details>
+        )}
+      </div>
+    );
+  }
+  return (
+    <dialog
+      ref={dialog}
+      className="food-modal"
+      aria-labelledby="food-editor-title"
+      onCancel={(e) => {
+        e.preventDefault();
+        cancel();
+      }}
+    >
+      <form
+        ref={form}
+        onSubmit={(event) => void submit(event)}
+        noValidate
+        onChange={(event) => {
+          changed();
+          setPreview(new FormData(event.currentTarget));
+        }}
+      >
+        <header className="food-identity">
+          <span className="catalog-symbol">
+            <Plus size={32} aria-hidden />
           </span>
-        </div>
-        <fieldset className="form-stack">
-          <legend>{t("food.links")}</legend>
-          {linkRows.map((row, index) => (
-            <div className="form-stack" key={row}>
-              <div className="form-grid">
-                <Field
-                  name="url"
-                  label={t("food.urlOptional")}
-                  inputMode="url"
-                  maxLength={500}
-                  defaultValue={food?.links[row]?.url}
-                />
-                <Field
-                  name="retailer"
-                  label={t("food.retailerOptional")}
-                  maxLength={80}
-                  defaultValue={food?.links[row]?.retailer}
-                />
-              </div>
-              <div className="actions">
-                <Button
-                  variant="ghost"
-                  aria-label={t("food.removeLinkAt", { index: index + 1 })}
-                  onClick={() => {
-                    setLinkRows(linkRows.filter((item) => item !== row));
-                    setDuplicates(undefined);
-                  }}
-                >
-                  {t("food.removeLink")}
-                </Button>
-              </div>
-            </div>
-          ))}
-          <div className="actions">
-            <Button
-              variant="outline"
-              disabled={linkRows.length >= 12}
-              onClick={() => {
-                const row = nextRow.current++;
-                setLinkRows([...linkRows, row]);
-              }}
-            >
-              {t("food.addLink")}
-            </Button>
+          <div>
+            <h2 id="food-editor-title">{t(food ? "food.edit" : "food.add")}</h2>
+            <p>{t("food.newHint")}</p>
           </div>
-        </fieldset>
-      </fieldset>
-      {(problem || commit.isError) && (
-        <Notice tone="error">{t(problem || "common.error")}</Notice>
-      )}
-      {duplicates && (
-        <div className="form-stack">
-          <Notice>{t("food.pendingDuplicates")}</Notice>
-          <ul className="duplicate-foods">
-            {duplicates.foods.map((entry) => (
-              <li key={entry.id}>
-                {entry.name}
-                {entry.brand && " · " + entry.brand}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      <div className="actions">
-        {duplicates ? (
           <Button
-            onClick={() => commit.mutate(duplicates.values)}
+            variant="outline"
+            aria-label={t("food.close")}
+            onClick={cancel}
             disabled={busy}
           >
-            {t("food.saveAnyway")}
+            <X size={20} aria-hidden />
           </Button>
-        ) : (
-          <Button type="submit" disabled={busy}>
-            {t(busy ? "common.saving" : "common.save")}
-          </Button>
-        )}
-        <Button variant="ghost" onClick={onClose} disabled={busy}>
-          {t("common.cancel")}
-        </Button>
-      </div>
-    </form>
+        </header>
+        <div className="editor-body">
+          <fieldset className="form-stack food-fields" disabled={busy}>
+            <div className="label-grid">
+              <Field
+                name="name"
+                label={t(labels.name)}
+                defaultValue={food?.name}
+                required
+                maxLength={120}
+                error={invalid === "name" ? t(problem) : undefined}
+              />
+              <Field
+                name="brand"
+                label={
+                  t(labels.brand) +
+                  " (" +
+                  t("food.optional").toLowerCase() +
+                  ")"
+                }
+                defaultValue={food?.brand ?? ""}
+                maxLength={100}
+              />
+            </div>
+            <Select
+              name="category_id"
+              label={t("food.category")}
+              defaultValue={
+                food?.category_id ??
+                (categories.length === 1 ? categories[0]?.id : "")
+              }
+              required
+              aria-invalid={invalid === "category_id"}
+            >
+              <option value="">{t("food.choose")}</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {categoryName(c, i18n.language)}
+                </option>
+              ))}
+            </Select>
+            {invalid === "category_id" && (
+              <span className="field-error">{t(problem)}</span>
+            )}
+            <div className="label-grid reference-fields">
+              <Field
+                name="reference_amount"
+                inputMode="decimal"
+                label={t("food.reference")}
+                required
+                defaultValue={food?.reference_amount ?? 100}
+                error={invalid === "reference_amount" ? t(problem) : undefined}
+              />
+              <Select
+                name="basis"
+                label={t("food.basis")}
+                value={basis}
+                onChange={(e) => setBasis(e.target.value === "ml" ? "ml" : "g")}
+              >
+                <option value="g">g</option>
+                <option value="ml">ml</option>
+              </Select>
+            </div>
+            <div className="label-macros">
+              {nutrientKeys.map(nutrientField)}
+            </div>
+            <details className="food-fold">
+              <summary>{t("food.extra")}</summary>
+              <div className="label-macros">{extraKeys.map(nutrientField)}</div>
+            </details>
+            <details className="food-fold">
+              <summary>{t("food.translations")}</summary>
+              <div className="label-grid">
+                {(["name_en", "name_nl"] as const).map((key) => (
+                  <Field
+                    key={key}
+                    name={key}
+                    label={t(labels[key])}
+                    defaultValue={food?.[key] ?? ""}
+                    maxLength={120}
+                  />
+                ))}
+              </div>
+              <Field
+                name="description"
+                label={t("food.description")}
+                defaultValue={food?.description ?? ""}
+                maxLength={1000}
+              />
+            </details>
+            <fieldset className="form-stack">
+              <legend>{t("food.servings")}</legend>
+              <p className="muted">{t("food.servingHelp")}</p>
+              {sizeRows.map((row, index) => (
+                <div className="form-stack" key={row}>
+                  <div className="label-grid">
+                    <Field
+                      name="sizeName"
+                      error={
+                        invalid === "sizeName" + index ? t(problem) : undefined
+                      }
+                      label={t("food.sizeName")}
+                      defaultValue={food?.servings[row]?.name}
+                      maxLength={60}
+                    />
+                    <Field
+                      name="sizeAmount"
+                      error={
+                        invalid === "sizeAmount" + index
+                          ? t(problem)
+                          : undefined
+                      }
+                      label={t(
+                        basis === "ml" ? "food.milliliters" : "food.grams",
+                      )}
+                      inputMode="decimal"
+                      defaultValue={food?.servings[row]?.quantity}
+                    />
+                  </div>
+                  <div className="actions">
+                    <Button
+                      variant="ghost"
+                      aria-label={t("food.removeSizeAt", { index: index + 1 })}
+                      onClick={() => {
+                        setSizeRows(sizeRows.filter((item) => item !== row));
+                        changed();
+                      }}
+                    >
+                      {t("food.removeSize")}
+                    </Button>
+                  </div>
+                </div>
+              ))}
+              <div className="actions">
+                <Button
+                  variant="outline"
+                  disabled={sizeRows.length >= 20}
+                  onClick={() => {
+                    changed();
+                    const row = nextRow.current++;
+                    setSizeRows([...sizeRows, row]);
+                  }}
+                >
+                  {t("food.addSize")}
+                </Button>
+              </div>
+            </fieldset>
+            <div className="field">
+              <label htmlFor="food-barcodes">
+                {t("food.barcodesOptional")}
+              </label>
+              <textarea
+                name="barcodes"
+                id="food-barcodes"
+                rows={2}
+                defaultValue={food?.barcodes.join("\n") ?? barcode}
+                aria-invalid={invalid === "barcodes"}
+                aria-describedby="barcodes-help"
+              />
+              <span
+                className={invalid === "barcodes" ? "field-error" : "muted"}
+                id="barcodes-help"
+              >
+                {invalid === "barcodes" && t(problem) + " "}
+                {t("food.barcodeHelp")}
+              </span>
+            </div>
+            <fieldset className="form-stack">
+              <legend>{t("food.links")}</legend>
+              {linkRows.map((row, index) => (
+                <div className="form-stack" key={row}>
+                  <div className="label-grid">
+                    <Field
+                      name="url"
+                      error={invalid === "url" + index ? t(problem) : undefined}
+                      label={t("food.urlOptional")}
+                      inputMode="url"
+                      maxLength={500}
+                      defaultValue={food?.links[row]?.url}
+                    />
+                    <Field
+                      name="retailer"
+                      label={t("food.retailerOptional")}
+                      maxLength={80}
+                      defaultValue={food?.links[row]?.retailer}
+                    />
+                  </div>
+                  <div className="actions">
+                    <Button
+                      variant="ghost"
+                      aria-label={t("food.removeLinkAt", { index: index + 1 })}
+                      onClick={() => {
+                        setLinkRows(linkRows.filter((item) => item !== row));
+                        changed();
+                      }}
+                    >
+                      {t("food.removeLink")}
+                    </Button>
+                  </div>
+                </div>
+              ))}
+              <div className="actions">
+                <Button
+                  variant="outline"
+                  disabled={linkRows.length >= 12}
+                  onClick={() => {
+                    changed();
+                    const row = nextRow.current++;
+                    setLinkRows([...linkRows, row]);
+                  }}
+                >
+                  {t("food.addLink")}
+                </Button>
+              </div>
+            </fieldset>
+          </fieldset>
+          <FoodPreview data={preview} categories={categories} />
+        </div>
+        <footer>
+          {(problem || commit.isError) && (
+            <Notice tone="error">{t(problem || "common.error")}</Notice>
+          )}
+          {duplicates && (
+            <div>
+              <Notice>{t("food.pendingDuplicates")}</Notice>
+              <ul className="duplicate-foods">
+                {duplicates.foods.map((entry) => (
+                  <li key={entry.id}>
+                    {entry.name} {entry.brand}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <div className="actions">
+            <Button variant="outline" onClick={cancel} disabled={busy}>
+              {t("common.cancel")}
+            </Button>
+            {duplicates ? (
+              <Button
+                onClick={() => commit.mutate(duplicates.values)}
+                disabled={busy}
+              >
+                {t(busy ? "common.saving" : "food.saveAnyway")}
+              </Button>
+            ) : (
+              <Button type="submit" disabled={busy}>
+                <Save size={18} aria-hidden />
+                {t(busy ? "common.saving" : "food.saveFood")}
+              </Button>
+            )}
+          </div>
+        </footer>
+      </form>
+    </dialog>
   );
 }

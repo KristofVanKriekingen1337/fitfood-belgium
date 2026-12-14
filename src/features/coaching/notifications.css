@@ -1,0 +1,205 @@
+:root:has(.fancy-inbox) {
+  background:
+    radial-gradient(ellipse at 68% 0%, #291157, transparent 30rem),
+    radial-gradient(ellipse at 90% 100%, #121433, transparent 34rem), #070916;
+}
+.fancy-inbox {
+  --primary: #b2fa03;
+  --primary-hover: #c4ff47;
+  --border: #34344b;
+  --muted: #c4c3d1;
+  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.fancy-inbox .fancy-title {
+  position: relative;
+  isolation: isolate;
+}
+.fancy-inbox .fancy-title > svg {
+  color: var(--primary);
+  flex: none;
+}
+.inbox-wave {
+  position: absolute;
+  right: 0;
+  top: -1.5rem;
+  width: 38%;
+  z-index: -1;
+  filter: drop-shadow(0 0 5px var(--primary))
+    drop-shadow(0 0 18px var(--primary));
+  mask-image: linear-gradient(to right, transparent, #000);
+}
+.inbox-tools {
+  margin-block: 0.85rem;
+  gap: 0.85rem;
+}
+.inbox-tools .button-outline {
+  background: #ffffff08;
+  border-color: #47465d;
+}
+.inbox-tools .button:last-child {
+  margin-left: auto;
+}
+.fancy-inbox .inbox-card {
+  display: grid;
+  grid-template-columns: 0.9rem minmax(0, 1fr) auto;
+  gap: 1rem;
+  align-items: center;
+  padding: 0 1rem;
+  background: linear-gradient(125deg, #1c1c30e8, #121426d9);
+  --highlight: var(--accent-light);
+}
+.inbox-card[data-kind="connection"] {
+  --highlight: var(--primary);
+}
+.inbox-card[data-kind="review"],
+.inbox-card[data-kind="open"] {
+  --highlight: var(--foreground);
+}
+.inbox-dot[data-unread="true"] {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--primary);
+}
+.inbox-link {
+  color: inherit;
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+  gap: clamp(0.8rem, 2vw, 1.7rem);
+  min-width: 0;
+  padding-block: 1rem;
+}
+.basic-inbox-card .inbox-link {
+  flex: auto;
+  padding: 0;
+}
+.basic-inbox-card a h2 {
+  color: var(--primary);
+  text-decoration: underline;
+}
+.inbox-copy {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.inbox-copy h2 {
+  font-weight: 700;
+  font-family: inherit;
+  font-size: 1.17rem;
+  line-height: 1.35;
+}
+.inbox-copy time {
+  display: block;
+  margin-top: 0.18rem;
+  font-size: 0.92rem;
+}
+.inbox-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 4rem;
+  aspect-ratio: 1;
+  border-radius: 1rem;
+  background: linear-gradient(130deg, #402362, #261940);
+  color: #efd9ff;
+}
+[data-kind="connection"] .inbox-icon {
+  background: #23361e;
+  color: var(--primary);
+}
+.inbox-card .inbox-open {
+  margin-left: auto;
+  color: var(--highlight);
+  border-color: color-mix(in srgb, var(--highlight) 65%, transparent);
+  background: color-mix(in srgb, var(--highlight) 5%, transparent);
+  flex: none;
+  font-weight: 600;
+}
+.inbox-card:has(a:hover),
+.inbox-card:focus-within {
+  border-color: var(--highlight);
+}
+.inbox-actions {
+  grid-column: 2/-1;
+  justify-content: end;
+  padding-bottom: 0.8rem;
+}
+.basic-inbox-card .inbox-actions {
+  padding: 0;
+}
+@media (max-width: 70rem) {
+  .inbox-wave {
+    display: none;
+  }
+  .inbox-tools .button:last-child {
+    margin: 0;
+  }
+}
+@media (max-width: 54rem) {
+  .inbox-card .inbox-link {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.65rem;
+  }
+  .inbox-card .inbox-open {
+    grid-column: 1/-1;
+    margin: 0;
+    flex-wrap: wrap;
+  }
+  .fancy-inbox .inbox-card {
+    grid-template-columns: 0.55rem minmax(0, 1fr) auto;
+    gap: 0.45rem;
+    padding: 0 0.5rem;
+  }
+  .inbox-icon {
+    width: 2.55rem;
+    border-radius: 0.7rem;
+  }
+  .inbox-icon svg {
+    width: 1.4rem;
+  }
+  .inbox-copy h2 {
+    font-size: 1rem;
+  }
+  .inbox-card > button {
+    padding: 0.25rem;
+  }
+  .inbox-tools {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+  .inbox-tools .button {
+    padding: 0.4rem;
+    font-size: 0.86rem;
+    gap: 0.3rem;
+    overflow-wrap: anywhere;
+  }
+  .inbox-tools svg {
+    width: 1rem;
+    flex: none;
+  }
+  .fancy-inbox .fancy-title > svg {
+    width: 2rem;
+  }
+}
+@media (min-width: 54.01rem) and (max-width: 86rem) {
+  .inbox-tools {
+    gap: 0.55rem;
+  }
+  .inbox-tools .button {
+    padding-inline: 0.65rem;
+  }
+}
+.inbox-card {
+  position: relative;
+}
+.inbox-card a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.inbox-card > button,
+.inbox-actions {
+  position: relative;
+}

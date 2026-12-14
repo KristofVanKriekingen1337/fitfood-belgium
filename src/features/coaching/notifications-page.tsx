@@ -1,10 +1,31 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { Button, Notice, Spinner } from "@/shared/ui";
-import { deleteNotification, markNotification, notifications } from "./api";
-import type { Notification } from "./api";
+import {
+  connections,
+  notificationCounts,
+  deleteNotification,
+  markNotification,
+  notifications,
+} from "./api";
+import {
+  Bell,
+  Check,
+  ClipboardCheck,
+  EllipsisVertical,
+  ExternalLink,
+  Info,
+  Layers,
+  MessageCircle,
+  Play,
+  UserPlus,
+  Users,
+} from "lucide-react";
+import type { AppearanceTheme } from "@/shared/appearance-theme";
+import "./notifications.css";
+import type { Notification, InboxFilter } from "./api";
 
 const eventLabels: Record<Notification["event"], string> = {
   requested: "coaching.requested",
@@ -25,17 +46,21 @@ const eventLabels: Record<Notification["event"], string> = {
 
 type NotificationRow = Awaited<ReturnType<typeof notifications>>[number];
 
+function isVideo(event: Notification["event"]) {
+  return (
+    event === "coaching_video_requested" || event === "coaching_video_replied"
+  );
+}
 function destination(row: NotificationRow, viewer: string) {
   const { event, coaching_video_id, coaching_videos: video } = row;
-  if (
-    event === "coaching_video_requested" ||
-    event === "coaching_video_replied"
-  ) {
+  if (isVideo(event)) {
     if (!coaching_video_id || !video?.trainer_relationships) return null;
     return video.trainer_relationships.trainee_id === viewer
       ? `/coaching?view=videos&video=${coaching_video_id}`
       : `/my-trainees/${video.relationship_id}?tab=videos&video=${coaching_video_id}`;
   }
+  if (event === "accepted" && row.related_id)
+    return `/coaching?coach=${row.related_id}`;
   if (event === "cancelled") return "/coaching?view=archived";
   if (event === "trainer_applied") return "/administration";
   if (event === "program_assigned") return "/programs";
@@ -45,15 +70,59 @@ function destination(row: NotificationRow, viewer: string) {
   return "/coaching";
 }
 
-export function NotificationsPage({ id }: { id: string }) {
+const filters = [
+  ["all", Layers],
+  ["messages", MessageCircle],
+  ["coaching", Users],
+  ["requests", UserPlus],
+  ["system", Info],
+] as const;
+
+function presentation(event: Notification["event"]) {
+  if (isVideo(event))
+    return { Icon: MessageCircle, Action: Play, label: "video" };
+  if (event === "trainer_applied")
+    return { Icon: ClipboardCheck, Action: ExternalLink, label: "review" };
+  if (event === "accepted")
+    return { Icon: Users, Action: MessageCircle, label: "connection" };
+  return {
+    Icon: event === "requested" ? UserPlus : Bell,
+    Action: ExternalLink,
+    label: "open",
+  };
+}
+
+export function NotificationsPage({
+  id,
+  theme,
+}: {
+  id: string;
+  theme: AppearanceTheme;
+}) {
+  const navigate = useNavigate();
+  const fancy = theme === "fancy";
+  const [filter, setFilter] = useState<InboxFilter>("all");
+  const [expanded, setExpanded] = useState("");
   const { t, i18n } = useTranslation();
   const client = useQueryClient();
   const [offset, setOffset] = useState(0);
   const [remove, setRemove] = useState("");
   const key = ["notifications", id];
   const query = useQuery({
-    queryKey: [...key, offset],
-    queryFn: () => notifications(id, offset),
+    queryKey: [...key, filter, offset],
+    queryFn: () => notifications(id, offset, filter),
+    refetchInterval: 30000,
+  });
+  const counts = useQuery({
+    queryKey: [...key, "counts"],
+    queryFn: () => notificationCounts(id),
+    enabled: fancy,
+    refetchInterval: 30000,
+  });
+  const people = useQuery({
+    queryKey: ["connections", id],
+    queryFn: connections,
+    enabled: fancy,
     refetchInterval: 30000,
   });
   const formatter = new Intl.DateTimeFormat(i18n.language, {
@@ -65,23 +134,73 @@ export function NotificationsPage({ id }: { id: string }) {
       "remove" in action
         ? deleteNotification(action.remove)
         : markNotification(id, action.read),
-    onSuccess: async () => {
-      setRemove("");
-      await client.invalidateQueries({ queryKey: key });
+    onSuccess: (_, action) => {
+      if ("remove" in action) setRemove("");
+      void client.invalidateQueries({ queryKey: key });
     },
   });
+  const markAll = (
+    <Button
+      variant="outline"
+      disabled={
+        mutation.isPending || (!query.data?.length && !counts.data?.all)
+      }
+      onClick={() => mutation.mutate({})}
+    >
+      {fancy && <Check size={20} aria-hidden />}
+      {t("coaching.markAll")}
+    </Button>
+  );
   return (
-    <div className="page-stack">
-      <header className="page-heading heading-actions">
-        <h1>{t("coaching.notifications")}</h1>
-        <Button
-          variant="outline"
-          disabled={mutation.isPending || !query.data?.length}
-          onClick={() => mutation.mutate({})}
-        >
-          {t("coaching.markAll")}
-        </Button>
-      </header>
+    <div
+      className={
+        fancy ? "page-stack fancy-workspace fancy-inbox" : "page-stack"
+      }
+    >
+      {fancy ? (
+        <>
+          <header className="fancy-title">
+            <Bell size={51} strokeWidth={1.7} aria-hidden />
+            <div>
+              <h1>{t("coaching.notifications")}</h1>
+              <p>{t("coaching.inbox.intro")}</p>
+            </div>
+            <svg aria-hidden className="inbox-wave" viewBox="0 0 500 110">
+              <path
+                d="M0 104 C130 15 158 130 263 57 S369 79 500 4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              />
+            </svg>
+          </header>
+          <div className="actions inbox-tools">
+            {filters.map(([name, Icon]) => (
+              <Button
+                key={name}
+                variant={filter === name ? "primary" : "outline"}
+                aria-pressed={filter === name}
+                onClick={() => {
+                  setOffset(0);
+                  setFilter(name);
+                  setExpanded("");
+                  setRemove("");
+                }}
+              >
+                <Icon size={21} aria-hidden />
+                {t("coaching.inbox." + name)}
+                {counts.data?.[name] ? " (" + counts.data[name] + ")" : ""}
+              </Button>
+            ))}
+            {markAll}
+          </div>
+        </>
+      ) : (
+        <header className="page-heading heading-actions">
+          <h1>{t("coaching.notifications")}</h1>
+          {markAll}
+        </header>
+      )}
       {query.isPending && <Spinner />}
       {query.isError && (
         <div className="actions">
@@ -93,55 +212,144 @@ export function NotificationsPage({ id }: { id: string }) {
       )}
       {mutation.isError && <Notice tone="error">{t("common.error")}</Notice>}
       {query.isSuccess && !query.data.length && (
-        <p className="muted">{t("coaching.noNotifications")}</p>
+        <p className="muted">
+          {t(
+            filter === "all"
+              ? "coaching.noNotifications"
+              : "coaching.inbox.empty",
+          )}
+        </p>
       )}
       {query.data?.map((row) => {
         const path = destination(row, id);
-        return (
-          <article className="panel heading-actions" key={row.id}>
-            <div>
-              <h2>
-                {path ? (
-                  <Link className="text-link" to={path}>
-                    {t(eventLabels[row.event])}
-                  </Link>
-                ) : (
-                  t(eventLabels[row.event])
-                )}
-              </h2>
+        const read = () => {
+          if (!row.read_at) mutation.mutate({ read: row.id });
+        };
+        const { Icon, Action, label } = presentation(row.event);
+        const relationship =
+          row.coaching_videos?.relationship_id ?? row.related_id;
+        const person =
+          fancy &&
+          people.data?.find(
+            (item) => item.id === relationship && item.status === "accepted",
+          );
+        const content = (
+          <>
+            {fancy && (
+              <span className="inbox-icon">
+                <Icon size={30} aria-hidden />
+              </span>
+            )}
+            <div className="inbox-copy">
+              <h2>{t(eventLabels[row.event])}</h2>
+              {person && (
+                <p>
+                  {t(
+                    person.trainee_id === id
+                      ? "coaching.trainer"
+                      : "coaching.trainee",
+                  )}{" "}
+                  {person.display_name || person.username}
+                </p>
+              )}
               <time className="muted" dateTime={row.created_at}>
                 {formatter.format(new Date(row.created_at))}
               </time>
             </div>
-            <div className="actions">
-              {!row.read_at && (
-                <Button
-                  variant="outline"
-                  onClick={() => mutation.mutate({ read: row.id })}
-                  disabled={mutation.isPending}
-                >
-                  {t("coaching.markRead")}
-                </Button>
-              )}
-              {remove === row.id ? (
-                <>
+            {fancy && path && (
+              <span className="button button-outline inbox-open">
+                <Action size={20} aria-hidden />
+                {t("coaching.inbox." + label)}
+              </span>
+            )}
+          </>
+        );
+        const open = expanded === row.id;
+        return (
+          <article
+            className={
+              fancy
+                ? "panel inbox-card"
+                : "panel heading-actions basic-inbox-card"
+            }
+            key={row.id}
+            data-kind={label}
+          >
+            {fancy && (
+              <span className="inbox-dot" data-unread={!row.read_at}>
+                <span className="sr-only">
+                  {!row.read_at && t("coaching.unread")}
+                </span>
+              </span>
+            )}
+            {path ? (
+              <Link
+                className="inbox-link"
+                to={path}
+                onClick={(e) => {
+                  if (row.read_at) return;
+                  if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)
+                    return read();
+                  e.preventDefault();
+                  if (!mutation.isPending)
+                    mutation.mutate(
+                      { read: row.id },
+                      { onSuccess: () => navigate(path) },
+                    );
+                }}
+                onAuxClick={(e) => {
+                  if (e.button === 1) read();
+                }}
+              >
+                {content}
+              </Link>
+            ) : (
+              <div className="inbox-link">{content}</div>
+            )}
+            {fancy && (
+              <Button
+                variant="ghost"
+                aria-expanded={open}
+                aria-label={t("coaching.inbox.options")}
+                onClick={() => {
+                  setExpanded(open ? "" : row.id);
+                  setRemove("");
+                }}
+              >
+                <EllipsisVertical aria-hidden />
+              </Button>
+            )}
+            {(!fancy || open) && (
+              <div className="actions inbox-actions">
+                {!row.read_at && (
                   <Button
                     variant="outline"
+                    onClick={() => mutation.mutate({ read: row.id })}
                     disabled={mutation.isPending}
-                    onClick={() => mutation.mutate({ remove: row.id })}
                   >
+                    {t("coaching.markRead")}
+                  </Button>
+                )}
+                {remove === row.id ? (
+                  <>
+                    <Button
+                      variant="outline"
+                      disabled={mutation.isPending}
+                      onClick={() => mutation.mutate({ remove: row.id })}
+                    >
+                      {t("common.delete")}
+                    </Button>
+                    <Button variant="ghost" onClick={() => setRemove("")}>
+                      {t("common.cancel")}
+                    </Button>
+                  </>
+                ) : (
+                  <Button variant="ghost" onClick={() => setRemove(row.id)}>
                     {t("common.delete")}
                   </Button>
-                  <Button variant="ghost" onClick={() => setRemove("")}>
-                    {t("common.cancel")}
-                  </Button>
-                </>
-              ) : (
-                <Button variant="ghost" onClick={() => setRemove(row.id)}>
-                  {t("common.delete")}
-                </Button>
-              )}
-            </div>
+                )}
+              </div>
+            )}
           </article>
         );
       })}

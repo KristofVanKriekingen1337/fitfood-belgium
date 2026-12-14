@@ -139,20 +139,60 @@ export function removeNote(id: string) {
   return result(backend().from("private_coaching_notes").delete().eq("id", id));
 }
 
-export async function notifications(id: string, offset: number) {
-  return (
-    (await result(
-      backend()
+const groups = {
+  messages: ["coaching_video_requested", "coaching_video_replied"],
+  coaching: [
+    "accepted",
+    "disconnected",
+    "program_assigned",
+    "trainer_diary_changed",
+    "trainer_targets_changed",
+  ],
+  requests: ["requested", "rejected", "cancelled"],
+  system: [
+    "trainer_applied",
+    "trainer_approved",
+    "trainer_rejected",
+    "trainer_revoked",
+  ],
+} satisfies Record<string, Notification["event"][]>;
+
+export type InboxFilter = "all" | keyof typeof groups;
+
+export async function notificationCounts(id: string) {
+  const counts = await Promise.all(
+    Object.entries(groups).map(async ([group, events]) => {
+      const { count, error } = await backend()
         .from("notifications")
-        .select(
-          "*, coaching_videos(relationship_id, trainer_relationships(trainee_id))",
-        )
+        .select("id", { count: "exact", head: true })
         .eq("owner_id", id)
-        .order("created_at", { ascending: false })
-        .order("id")
-        .range(offset, offset + 24),
-    )) ?? []
+        .in("event", events);
+      if (error) throw error;
+      return [group, count ?? 0] as const;
+    }),
   );
+  return Object.fromEntries([
+    ...counts,
+    ["all", counts.reduce((sum, [, count]) => sum + count, 0)],
+  ]);
+}
+
+export async function notifications(
+  id: string,
+  offset: number,
+  filter: InboxFilter,
+) {
+  const query = backend()
+    .from("notifications")
+    .select(
+      "*, coaching_videos(relationship_id, trainer_relationships(trainee_id))",
+    )
+    .eq("owner_id", id)
+    .order("created_at", { ascending: false })
+    .order("id")
+    .range(offset, offset + 24);
+  if (filter !== "all") query.in("event", groups[filter]);
+  return (await result(query)) ?? [];
 }
 
 export async function unreadCount(id: string) {
@@ -169,10 +209,9 @@ export function markNotification(id: string, notification?: string) {
   const change = backend()
     .from("notifications")
     .update({ read_at: new Date().toISOString() })
+    .is("read_at", null)
     .eq("owner_id", id);
-  return result(
-    notification ? change.eq("id", notification) : change.is("read_at", null),
-  );
+  return result(notification ? change.eq("id", notification) : change);
 }
 
 export function deleteNotification(notification: string) {

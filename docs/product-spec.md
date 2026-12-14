@@ -714,16 +714,17 @@ Each food contains:
 - Food name.
 - Optional Dutch name.
 - Optional English name.
-- Brand.
-- Category.
+- Optional brand.
+- Required category.
 - Optional description.
-- Measurement basis: grams or milliliters.
+- Grams or milliliters and a positive label reference amount, defaulting to 100.
 - Calories per 100 units.
 - Protein per 100 units.
 - Carbohydrates per 100 units.
 - Total fat per 100 units.
 - Saturated fat per 100 units.
 - Unsaturated fat per 100 units.
+- Optional fiber, sugar and salt per 100 units in the food catalog.
 - Optional barcodes.
 - Optional purchase URLs.
 - Optional serving definitions.
@@ -736,11 +737,9 @@ Do not require food pictures.
 
 Do not integrate external food databases such as Open Food Facts during the initial release.
 
-Do not track:
+Use the same modal for creating and editing a food. Show a live label preview, keep additional nutrients collapsed initially and confirm before discarding changes. Existing meal and diary snapshots keep their original nutrients.
 
-- Sugar.
-- Fiber.
-- Salt.
+Do not track:
 - Vitamins.
 - Minerals.
 - Other micronutrients.
@@ -750,9 +749,7 @@ Do not track:
 
 Prevent negative nutritional values.
 
-Validate that saturated and unsaturated fat values do not materially exceed total fat.
-
-Allow reasonable rounding tolerances.
+Neither fat component can exceed known total fat. Allow up to 0.5 g for rounding their sum, both on the entered label and per 100 units.
 
 Allow unknown nutritional values to remain unknown rather than incorrectly treating them as zero.
 
@@ -762,26 +759,7 @@ Do not silently recalculate manufacturer-provided calories from macros.
 
 ### Food categories
 
-Provide initial categories such as:
-
-- Fruit.
-- Vegetables.
-- Meat.
-- Fish.
-- Dairy.
-- Plant-based alternatives.
-- Bread.
-- Grains.
-- Pasta.
-- Rice.
-- Snacks.
-- Drinks.
-- Supplements.
-- Protein products.
-- Prepared foods.
-- Other.
-
-Administrators can manage categories.
+Choose a predefined category from the shared bilingual catalog. The choices are Fruits, Vegetables, Meat, Fish and seafood, Dairy, Plant-based alternatives, Eggs, Bread and bakery, Grains and cereals, Pasta and rice, Legumes, Nuts and seeds, Snacks, Sweets and chocolate, Protein bars, Protein powders, Supplements, Drinks, Oils and fats, Sauces and condiments, Spreads, Ready meals, Frozen foods and Other.
 
 ### Purchase links
 
@@ -851,8 +829,8 @@ Support searching by:
 
 - Food name.
 - Alternative language name.
-- Brand.
-- Category.
+- Optional brand.
+- Required category.
 - Barcode.
 
 Support sorting and filtering by:
@@ -870,7 +848,7 @@ Support sorting and filtering by:
 - Unsaturated fat per 100 kcal.
 - Unsaturated-to-saturated fat ratio.
 
-Allow users to compare foods in a table.
+Compare up to four foods side by side per 100 g or per 100 ml, including fiber, sugar and salt. Exclude incompatible units. Show a dash for unknown values or undefined ratios. Expanding a food shows its reference amount and lets the user recalculate for a named serving.
 
 Allow ascending and descending sorting.
 

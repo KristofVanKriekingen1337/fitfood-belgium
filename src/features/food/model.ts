@@ -11,9 +11,13 @@ export const nutrientKeys = [
 export type NutrientKey = (typeof nutrientKeys)[number];
 export type Nutrients = Record<NutrientKey, number | null>;
 
+export const extraKeys = ["fiber", "sugar", "salt"] as const;
+export const catalogKeys = [...nutrientKeys, ...extraKeys] as const;
+export type CatalogKey = (typeof catalogKeys)[number];
+export type CatalogNutrition = Record<CatalogKey, number | null>;
 export const foodMetrics = [
   "name",
-  ...nutrientKeys,
+  ...catalogKeys,
   "protein_per_kcal",
   "carbs_per_kcal",
   "fat_per_kcal",
@@ -23,10 +27,16 @@ export const foodMetrics = [
 ] as const;
 export type FoodMetric = (typeof foodMetrics)[number];
 
-export type FoodCategory = { id: string; name_en: string; name_nl: string };
+export type FoodCategory = {
+  id: string;
+  name_en: string;
+  name_nl: string;
+  mapped_to?: string | null;
+};
 export type Serving = { name: string; quantity: number };
 export type PurchaseLink = { retailer: string; url: string };
-export type FoodInput = Nutrients & {
+export type FoodInput = CatalogNutrition & {
+  reference_amount: number;
   name: string;
   name_en: string | null;
   name_nl: string | null;
@@ -67,7 +77,11 @@ export function safeUrl(text: string) {
   try {
     const url = new URL(text);
     return (
-      ["https:", "http:"].includes(url.protocol) &&
+      /^https?:\/\/[a-z\d][a-z\d.-]*(?::\d{1,5})?(?:[/?#]|$)/i.test(text) &&
+      !/[\s\\]/.test(text) &&
+      url.hostname
+        .split(".")
+        .every((label) => /^[a-z\d](?:[a-z\d-]*[a-z\d])?$/i.test(label)) &&
       !url.username &&
       !url.password
     );
@@ -76,8 +90,14 @@ export function safeUrl(text: string) {
   }
 }
 
-export const foodInput = nutritionInput
+export const foodInput = z
+  .object(
+    Object.fromEntries(
+      catalogKeys.map((key) => [key, nutrient(9999000)]),
+    ) as Record<CatalogKey, ReturnType<typeof nutrient>>,
+  )
   .extend({
+    reference_amount: z.number().min(0.001).max(100000),
     name: z.string().trim().min(2).max(120),
     name_en: z.string().trim().max(120).nullable(),
     name_nl: z.string().trim().max(120).nullable(),
@@ -102,13 +122,53 @@ export const foodInput = nutritionInput
     links: z
       .array(
         z.object({
-          retailer: z.string().trim().min(1).max(80),
+          retailer: z.string().trim().max(80),
           url: z.string().max(500).refine(safeUrl),
         }),
       )
       .max(12),
   })
-  .refine(balancedFats, { path: ["fat"], message: "food.invalidFats" });
+  .superRefine((item, ctx) => {
+    for (const key of catalogKeys) {
+      const value = item[key];
+      if (
+        value !== null &&
+        value * 100 >
+          (key === "kcal" ? 9999 : 1000) * item.reference_amount + 1e-8
+      )
+        ctx.addIssue({
+          code: "custom",
+          message: "food.invalidNumber",
+          path: [key],
+        });
+    }
+    const { fat, saturated, unsaturated } = item;
+    if (fat === null) return;
+    if (
+      (saturated !== null && saturated > fat) ||
+      (unsaturated !== null && unsaturated > fat) ||
+      (saturated !== null &&
+        unsaturated !== null &&
+        saturated + unsaturated >
+          fat + Math.min(0.5, item.reference_amount * 0.005) + 1e-9)
+    )
+      ctx.addIssue({
+        code: "custom",
+        path: ["fat"],
+        message: "food.invalidFats",
+      });
+  });
+
+export function portionValue(value: number | null | undefined, amount: number) {
+  return value == null ? null : Number(((value * amount) / 100).toFixed(3));
+}
+
+export function categoryFor(categories: FoodCategory[], id: string) {
+  const entry = categories.find((c) => c.id === id);
+  return entry?.mapped_to
+    ? categories.find((c) => c.id === entry.mapped_to)
+    : entry;
+}
 
 export function asDecimal(value: string) {
   const cleaned = value.trim();
@@ -118,7 +178,7 @@ export function asDecimal(value: string) {
 }
 
 export function metricValue(
-  food: Nutrients,
+  food: Nutrients & Partial<CatalogNutrition>,
   metric: Exclude<FoodMetric, "name">,
 ) {
   if (metric === "fat_ratio") {
@@ -130,7 +190,7 @@ export function metricValue(
     const value = food[metric.replace("_per_kcal", "") as NutrientKey];
     return value === null || !food.kcal ? null : (value * 100) / food.kcal;
   }
-  return food[metric as NutrientKey];
+  return food[metric as CatalogKey] ?? null;
 }
 
 export function localizedFoodName(food: Food, language: string) {

@@ -642,6 +642,12 @@ test.describe("Fancy diary dashboard", () => {
     await expect(
       page.getByRole("heading", { name: "Overview", exact: true }),
     ).toBeVisible();
+    await expect(canvas).toHaveCSS("background-image", /radial-gradient/);
+
+    await page.goto("./#/workouts");
+    await expect(
+      page.getByRole("heading", { name: "Workout history" }),
+    ).toBeVisible();
     await expect(canvas).toHaveCSS("background-image", "none");
   });
 

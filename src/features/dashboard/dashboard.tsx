@@ -11,7 +11,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import type { Profile } from "@/features/account/api";
-import { dailyCompletions, listHabits } from "@/features/habits/api";
+import { useOverviewHabits } from "./overview-habits";
 import {
   effectiveTargets,
   entries,
@@ -74,17 +74,7 @@ export function Dashboard({ profile }: { profile: Profile }) {
     queryKey: ["water", member, day],
     queryFn: () => waterEntries(member, day),
   });
-  const habits = useQuery({
-    queryKey: ["dashboard-habits", member, day],
-    queryFn: async () => {
-      const available = await listHabits(member);
-      const checked = await dailyCompletions(
-        day,
-        available.map((habit) => habit.id),
-      );
-      return { available: available.length, checked: checked.length };
-    },
-  });
+  const habits = useOverviewHabits(member, day, day);
   const statistics = summarize(activity.data ?? []);
   const pending =
     activity.isPending ||

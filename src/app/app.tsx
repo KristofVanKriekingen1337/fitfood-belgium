@@ -294,7 +294,10 @@ function SignedIn({
               />
             </>
           )}
-          <Route path="notifications" element={<NotificationsPage id={id} />} />
+          <Route
+            path="notifications"
+            element={<NotificationsPage id={id} theme={theme} />}
+          />
           <Route
             path="progress"
             element={<ReportsPage profile={profile.data} theme={theme} />}

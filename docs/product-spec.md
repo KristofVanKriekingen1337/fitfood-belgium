@@ -2184,7 +2184,7 @@ Allow users to disable gamification entirely.
 
 ## 40. Notifications
 
-Implement an in-app notification center.
+Opening a notification as a trainer or trainee marks that notification read and refreshes the unread count. Fancy Theme groups notifications into Messages, Coaching, Requests and System. The card, including any visible participant name, opens the same destination as its action.
 
 Include notifications for:
 

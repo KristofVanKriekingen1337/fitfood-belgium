@@ -3376,3 +3376,130 @@ test.describe("Dutch trainee dashboard", () => {
     ).toBe(true);
   });
 });
+
+for (const trainer of [true, false]) {
+  test.describe(trainer ? "Trainer inbox" : "Trainee inbox", () => {
+    test.use({
+      trainer,
+      diaryTheme: "fancy",
+      language: trainer ? "nl" : "en",
+      reducedMotion: "reduce",
+    });
+    test("filters notifications and marks only the opened conversation read", async ({
+      page,
+      isMobile,
+    }) => {
+      const trainee_id = trainer ? "other" : member;
+      const rows = [
+        "coaching_video_replied",
+        "accepted",
+        "requested",
+        "trainer_applied",
+      ].map((event, index) => ({
+        id: String(index),
+        owner_id: member,
+        event,
+        related_id: index === 1 ? "relation" : null,
+        coaching_video_id: index === 0 ? "video" : null,
+        coaching_videos:
+          index === 0
+            ? {
+                relationship_id: "relation",
+                trainer_relationships: { trainee_id },
+              }
+            : null,
+        created_at: "2026-12-14T08:25:00Z",
+        read_at: null as string | null,
+      }));
+      await page.route("**/rpc/coaching_connections", (route) =>
+        route.fulfill({
+          json: [
+            {
+              id: "relation",
+              status: "accepted",
+              trainee_id,
+              display_name: "Robin Test",
+            },
+          ],
+        }),
+      );
+      let failRead = true;
+      await page.route("**/rest/v1/notifications?**", async (route) => {
+        const req = route.request();
+        const params = new URL(req.url()).searchParams;
+        const events = params.get("event")?.slice(4, -1).split(",");
+        const selected = rows.filter(
+          (row) =>
+            (!events || events.includes(row.event)) &&
+            (!params.has("read_at") || !row.read_at),
+        );
+        if (req.method() === "HEAD")
+          return route.fulfill({
+            headers: {
+              "content-range": "*/" + selected.length,
+              "access-control-expose-headers": "content-range",
+            },
+          });
+        if (req.method() === "PATCH") {
+          expect(params.get("owner_id")).toBe("eq." + member);
+          expect(params.get("read_at")).toBe("is.null");
+          expect(params.get("id")).toBe("eq.0");
+          if (failRead) {
+            failRead = false;
+            return route.fulfill({
+              status: 403,
+              json: { message: "Unable to save" },
+            });
+          }
+          rows[0]!.read_at = req.postDataJSON().read_at;
+          return route.fulfill({ status: 204 });
+        }
+        await route.fulfill({ json: selected });
+      });
+      await page.goto("./#/notifications");
+      const inbox = page.locator(".fancy-inbox");
+      await expect(inbox.getByRole("article")).toHaveCount(4);
+      const messages = inbox.getByRole("button", {
+        name: trainer ? "Berichten (1)" : "Messages (1)",
+      });
+      await expect(messages).toBeVisible();
+      await expect(inbox).toBeInViewport();
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      ).toBe(true);
+      expect(
+        (await new AxeBuilder({ page }).include(".fancy-inbox").analyze())
+          .violations,
+      ).toEqual([]);
+      await expect(
+        inbox.getByRole("article").nth(1).getByRole("link"),
+      ).toHaveAttribute("href", "#/coaching?coach=relation");
+      await messages.press("Enter");
+      await expect(inbox.getByRole("article")).toHaveCount(1);
+      const name = inbox.getByText(
+        trainer ? "Trainee Robin Test" : "Trainer Robin Test",
+      );
+      await expect(name).toBeVisible();
+      await name.click();
+      await expect(inbox.getByRole("alert")).toBeVisible();
+      expect(rows[0]!.read_at).toBeNull();
+      if (isMobile) await name.tap();
+      else if (trainer) await inbox.getByRole("link").press("Enter");
+      else await inbox.getByText("Open conversation").click();
+      await expect(page).toHaveURL(
+        trainer
+          ? /my-trainees\/relation\?tab=videos&video=video/
+          : /coaching\?view=videos&video=video/,
+      );
+      await expect(inbox).toBeHidden();
+      expect(rows[0]!.read_at).toBeTruthy();
+      await page.goto("./#/notifications");
+      await expect(inbox.locator('[data-unread="true"]')).toHaveCount(3);
+      await expect(
+        inbox.getByRole("article").first().locator('[data-unread="false"]'),
+      ).toHaveCount(1);
+    });
+  });
+}

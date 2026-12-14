@@ -201,6 +201,14 @@ const nl: typeof en = {
   dashboard: {
     title: "Overzicht",
     greeting: "Welkom, {{name}}.",
+    overviewIntro: "Je training, voeding en vooruitgang in één oogopslag.",
+    encouragement: "Stap voor stap. Maak er een mooie dag van! 💪",
+    details: "Details bekijken",
+    recorded:
+      "Gemiddelden tellen alleen dagen met geregistreerde waarden mee. De doelen gelden voor vandaag.",
+    habitDays: "Dagen met een voltooide gewoonte",
+    waterMissing: "Geen water gelogd in deze periode.",
+    noRange: "Geen voeding gelogd in deze periode.",
     subtitle: "Je training en voeding in één oogopslag.",
     day: "Vandaag",
     energy: "Calorieën",

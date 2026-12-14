@@ -2236,7 +2236,7 @@ Allow users to:
 
 Store dashboard preferences per user.
 
-Dashboard statistics must be based on actual persisted data.
+Dashboard statistics must be based on actual persisted data. Fancy Overview opens on today’s calories, protein, carbohydrates, fat, water and daily habits. The 7-day and 30-day views average recorded values for each metric against today’s targets and count days with a habit completion. Keep Log food in the welcome banner and View details on the habit card. Omit the separate Quick actions section in Fancy Theme.
 
 Do not display fabricated statistics for new accounts.
 

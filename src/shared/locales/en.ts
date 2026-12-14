@@ -198,6 +198,13 @@ export default {
   dashboard: {
     title: "Overview",
     greeting: "Welcome, {{name}}.",
+    overviewIntro: "Your training, nutrition and progress at a glance.",
+    encouragement: "One step at a time. Make today count! 💪",
+    details: "View details",
+    recorded: "Averages use days with recorded values. Targets are for today.",
+    habitDays: "Days with a completed habit",
+    waterMissing: "No water logged in this period.",
+    noRange: "No nutrition logged in this period.",
     subtitle: "Your training and nutrition at a glance.",
     day: "Today",
     energy: "Calories",

@@ -24,6 +24,11 @@ import { setLanguage } from "@/shared/i18n";
 import { Button, Notice, Spinner } from "@/shared/ui";
 import { NotFound, Shell } from "./shell";
 
+const FancyOverview = lazy(() =>
+  import("@/features/dashboard/fancy-overview").then((module) => ({
+    default: module.FancyOverview,
+  })),
+);
 const TrainerPage = lazy(() =>
   import("@/features/account/trainer-page").then((module) => ({
     default: module.TrainerPage,
@@ -216,7 +221,16 @@ function SignedIn({
             />
           }
         >
-          <Route index element={<Dashboard profile={profile.data} />} />
+          <Route
+            index
+            element={
+              theme === "fancy" ? (
+                <FancyOverview profile={profile.data} />
+              ) : (
+                <Dashboard profile={profile.data} />
+              )
+            }
+          />
           <Route
             path="profile"
             element={

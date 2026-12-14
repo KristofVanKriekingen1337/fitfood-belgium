@@ -642,6 +642,12 @@ test.describe("Fancy diary dashboard", () => {
     await expect(
       page.getByRole("heading", { name: "Overview", exact: true }),
     ).toBeVisible();
+    await expect(canvas).toHaveCSS("background-image", /radial-gradient/);
+
+    await page.goto("./#/workouts");
+    await expect(
+      page.getByRole("heading", { name: "Workout history" }),
+    ).toBeVisible();
     await expect(canvas).toHaveCSS("background-image", "none");
   });
 
@@ -3816,3 +3822,133 @@ test("food catalog guards browser Back while editing and saving", async ({
   finishLookup();
   await expect(page.getByText("Food saved.")).toBeVisible();
 });
+
+for (const language of ["en", "nl"] as const) {
+  test.describe("Fancy overview " + language, () => {
+    test.use({ language, diaryTheme: "fancy", reducedMotion: "reduce" });
+    test("shows daily targets, water and habits without a quick actions section", async ({
+      page,
+      isMobile,
+    }, testInfo) => {
+      const nl = language === "nl";
+      const overview = page.locator(".fancy-overview");
+      await expect(
+        overview.getByText(
+          nl
+            ? "Vandaag is er nog geen voeding gelogd."
+            : "No nutrition logged today.",
+        ),
+      ).toBeVisible();
+      const data: Record<string, [number, number]> = {
+        kcal: [1842, 2500],
+        protein: [118, 125],
+        carbs: [210, 300],
+        fat: [62, 60],
+        water: [1800, 2500],
+      };
+      await page.route(
+        /\/rest\/v1\/(rpc\/nutrition_daily|habits|habit_completions)\b/,
+        async (route) => {
+          const req = route.request();
+          if (req.method() === "OPTIONS") return route.fallback();
+          const url = new URL(req.url());
+          if (url.pathname.endsWith("nutrition_daily")) {
+            const { p_subject, p_from, p_to, p_metric } = req.postDataJSON();
+            expect(p_subject).toBe(member);
+            const [actual, target] = data[p_metric]!;
+            const row = { day: p_to, actual, target, partial: false };
+            return route.fulfill({
+              json:
+                p_from === p_to
+                  ? [row]
+                  : [
+                      {
+                        day: p_from,
+                        actual: p_metric === "kcal" ? 1158 : null,
+                        target,
+                        partial: true,
+                      },
+                      row,
+                    ],
+            });
+          }
+          if (url.pathname.endsWith("/habits"))
+            return route.fulfill({
+              json: [1, 2, 3, 4, 5].map((id) => ({ id: String(id) })),
+            });
+          if (url.searchParams.get("select") === "completed_on") {
+            const first = url.searchParams.get("offset") === "0";
+            return route.fulfill({
+              json: first
+                ? Array.from({ length: 1000 }, () => ({
+                    completed_on: "2026-03-01",
+                  }))
+                : [
+                    { completed_on: "2026-03-01" },
+                    { completed_on: "2026-03-02" },
+                  ],
+            });
+          }
+          return route.fulfill({
+            json: [1, 2, 3, 4].map((id) => ({
+              habit_id: String(id),
+              completed_on: "2026-03-01",
+            })),
+          });
+        },
+      );
+      await page.reload();
+      await expect(overview.getByText("74%")).toBeVisible();
+      await expect(overview.getByText("103%")).toBeVisible();
+      await expect(overview.getByText(nl ? "1,8 L" : "1.8 L")).toBeVisible();
+      await expect(overview.getByText("4 / 5")).toBeVisible();
+      await expect(
+        overview.getByText(/Quick actions|Snelkoppelingen/),
+      ).toHaveCount(0);
+      await expect(
+        overview.getByRole("link", {
+          name: nl ? "Voeding loggen" : "Log food",
+        }),
+      ).toHaveAttribute("href", "#/diary");
+      await expect(
+        overview.getByRole("link", {
+          name: nl ? "Details bekijken" : "View details",
+        }),
+      ).toHaveAttribute("href", "#/habits");
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      await page.screenshot({
+        path: testInfo.outputPath("overview.png"),
+        scale: "css",
+        fullPage: true,
+      });
+      expect(
+        (await new AxeBuilder({ page }).include(".fancy-overview").analyze())
+          .violations,
+      ).toEqual([]);
+      if (!isMobile) await page.setViewportSize({ width: 820, height: 1024 });
+      const range = overview.getByRole("combobox", {
+        name: nl ? "Datumbereik" : "Date range",
+      });
+      await range.focus();
+      await range.selectOption("days30");
+      await expect(overview.getByText("60%")).toBeVisible();
+      await expect(overview.getByText("2 / 30")).toBeVisible();
+      await expect(
+        overview
+          .getByText(nl ? "Gedeeltelijke gegevens" : "Partial data")
+          .first(),
+      ).toBeVisible();
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      await range.selectOption("today");
+      await expect(overview.getByText("74%")).toBeVisible();
+    });
+  });
+}

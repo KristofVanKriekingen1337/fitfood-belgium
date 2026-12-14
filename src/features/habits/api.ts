@@ -98,3 +98,28 @@ export function setCompletion(id: string, day: string, complete: boolean) {
       : table.delete().eq("habit_id", id).eq("completed_on", day),
   );
 }
+
+// A busy checklist can exceed the API row limit across a month.
+export async function completedHabitDays(
+  from: string,
+  to: string,
+  ids: string[],
+) {
+  const days = new Set<string>();
+  const page = 1000;
+  for (let offset = 0; ; offset += page) {
+    const rows = await result(
+      backend()
+        .from("habit_completions")
+        .select("completed_on")
+        .in("habit_id", ids)
+        .gte("completed_on", from)
+        .lte("completed_on", to)
+        .order("completed_on")
+        .order("habit_id")
+        .range(offset, offset + page - 1),
+    );
+    for (const row of rows ?? []) days.add(row.completed_on);
+    if (!rows || rows.length < page) return days.size;
+  }
+}

@@ -3686,9 +3686,25 @@ test("food catalog previews, saves, compares, filters and edits a label", async 
   await expect(page.getByRole("article")).toHaveCount(1);
   await page.getByRole("button", { name: /Edit food/ }).click();
   await dialog.getByLabel("Brand (optional)").fill("Harvest");
-  page.once("dialog", (prompt) => prompt.dismiss());
   await page.keyboard.press("Escape");
-  await expect(dialog).toBeVisible();
+  const discard = page.getByRole("dialog", {
+    name: "Discard unsaved changes?",
+  });
+  const keep = discard.getByRole("button", { name: "Keep editing" });
+  await expect(keep).toBeFocused();
+  await page.screenshot({
+    path: testInfo.outputPath("discard.png"),
+    scale: "css",
+  });
+  expect(
+    (await new AxeBuilder({ page }).include(".food-discard").analyze())
+      .violations,
+  ).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(discard).toBeHidden();
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await keep.click();
+  await expect(dialog.getByLabel("Brand (optional)")).toHaveValue("Harvest");
   await save.click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("article")).toContainText("Harvest");
@@ -3736,8 +3752,67 @@ test.describe("Dutch food catalog", () => {
     expect(
       await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
     ).toBe(true);
-    page.once("dialog", (prompt) => prompt.accept());
     await dialog.getByRole("button", { name: "Annuleren" }).click();
+    await page.getByRole("button", { name: "Wijzigingen verwerpen" }).click();
     await expect(dialog).toBeHidden();
   });
+});
+
+test("food catalog guards browser Back while editing and saving", async ({
+  page,
+  isMobile,
+}) => {
+  const original = page.url();
+  let finishLookup!: () => void;
+  const lookup = new Promise<void>((resolve) => {
+    finishLookup = resolve;
+  });
+  await page.route("**/food_categories?**", (route) =>
+    route.fulfill({
+      json: [{ id: "fruit", name_en: "Fruits", name_nl: "Fruit" }],
+    }),
+  );
+  await page.route("**/rpc/search_foods", async (route) => {
+    if (route.request().postDataJSON().p_search === "Fresh pear") await lookup;
+    await route.fulfill({ json: [] });
+  });
+  await page.route("**/rpc/save_food", (route) =>
+    route.fulfill({ json: "pear" }),
+  );
+  if (isMobile)
+    await page.getByRole("button", { name: "Open navigation" }).click();
+  await page.getByRole("link", { name: "Food database" }).click();
+  const create = page.getByRole("button", { name: "Create food" });
+  await create.click();
+  const name = page.getByLabel("Food name", { exact: true });
+  await name.fill("Pear");
+  const discard = page.getByRole("dialog", {
+    name: "Discard unsaved changes?",
+  });
+  const back = () => page.evaluate(() => history.back());
+  await back();
+  await discard.getByRole("button", { name: "Keep editing" }).click();
+  await expect(page).toHaveURL(/#\/foods$/);
+  await expect(name).toHaveValue("Pear");
+  await back();
+  await discard.getByRole("button", { name: "Discard changes" }).click();
+  await expect(page).toHaveURL(original);
+  if (isMobile)
+    await page.getByRole("button", { name: "Open navigation" }).click();
+  await page.getByRole("link", { name: "Food database" }).click();
+  await create.click();
+  await name.fill("Fresh pear");
+  await page.getByRole("button", { name: "Save food" }).click();
+  await expect(name).toBeDisabled();
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        window.addEventListener("hashchange", () => resolve(), { once: true });
+        history.back();
+      }),
+  );
+  await expect(page).toHaveURL(/#\/foods$/);
+  await expect(discard).toBeHidden();
+  finishLookup();
+  await expect(page.getByText("Food saved.")).toBeVisible();
 });
